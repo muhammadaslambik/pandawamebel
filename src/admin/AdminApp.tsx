@@ -91,7 +91,7 @@ export default function AdminApp() {
             <Link to="/admin/pesan" className="adm-icon" aria-label="Pesan masuk" title="Pesan masuk">
               <Icon n="bell" />{unread > 0 && <span className="adm-dot absolute -right-0.5 -top-0.5">{unread}</span>}
             </Link>
-            <a href="/" target="_blank" rel="noopener noreferrer" className="btn-ghost ml-1 hidden !rounded-full !px-4 !py-1.5 text-sm sm:inline-flex">Lihat Situs <Icon n="external" size={14} className="ml-1" /></a>
+            <a href="/" className="btn-ghost ml-1 hidden !rounded-full !px-4 !py-1.5 text-sm sm:inline-flex">Lihat Situs <Icon n="external" size={14} className="ml-1" /></a>
             <Link to="/admin/password" className="adm-avatar ml-1" aria-label="Akun saya" title="Akun saya">{(user.email || "A")[0].toUpperCase()}</Link>
           </div>
         </header>
