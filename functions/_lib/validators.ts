@@ -58,7 +58,8 @@ export const projectSchema = z.object({
 export const gallerySchema = z.object({
   title: text(120).optional().default(""),
   caption: text(300).optional().default(""),
-  image_url: imgUrl,
+  image_url: imgUrl.optional(), // diisi server dari foto pertama
+  images: z.array(image).min(1, "Minimal 1 foto").max(20).default([]),
   file_id: z.string().max(100).optional().default(""),
   sort_order: z.coerce.number().int().default(0),
   published: z.boolean().default(true),

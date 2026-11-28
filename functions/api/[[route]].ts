@@ -107,7 +107,7 @@ const R: Record<string, RC> = {
   categories: { t: "categories", s: V.categorySchema, cols: ["name", "slug", "description", "sort_order"], slug: "name", q: ["name"], order: "sort_order, id" },
   products: { t: "products", s: V.productSchema, cols: ["name", "slug", "category_id", "material", "description", "specs", "price", "featured", "published", "images"], json: ["specs", "images"], slug: "name", q: ["name"], order: "id DESC" },
   projects: { t: "projects", s: V.projectSchema, cols: ["title", "slug", "client", "location", "year", "material", "description", "images", "published"], json: ["images"], slug: "title", q: ["title", "location"], order: "id DESC" },
-  gallery: { t: "gallery", s: V.gallerySchema, cols: ["title", "caption", "image_url", "file_id", "sort_order", "published"], q: ["title", "caption"], order: "sort_order, id DESC" },
+  gallery: { t: "gallery", s: V.gallerySchema, cols: ["title", "caption", "image_url", "file_id", "sort_order", "published", "images"], json: ["images"], q: ["title", "caption"], order: "sort_order, id DESC" },
   posts: { t: "posts", s: V.postSchema, cols: ["title", "slug", "excerpt", "content", "cover_url", "cover_file_id", "status"], slug: "title", q: ["title"], order: "id DESC" },
   testimonials: { t: "testimonials", s: V.testimonialSchema, cols: ["name", "role", "content", "rating", "published"], q: ["name", "content"], order: "id DESC" },
   messages: { t: "messages", s: V.messageStatusSchema, cols: ["status"], q: ["name", "phone", "subject", "message"], order: "id DESC" },
@@ -119,6 +119,8 @@ async function save(c: any, name: string, id?: string) {
   if (!p.success) return bad(c, p.error);
   const d: any = { ...p.data };
   if (r.slug) d.slug = slugify(d.slug || d[r.slug]) || "item";
+  // Galeri: foto pertama jadi sampul (image_url)
+  if (name === "gallery") { d.image_url = d.images?.[0]?.url; d.file_id = d.images?.[0]?.fileId ?? ""; }
   const isJ = (k: string) => r.json?.includes(k);
   const vals = r.cols.map((k) => (isJ(k) ? JSON.stringify(d[k] ?? []) : d[k] ?? null));
   const ph = r.cols.map((k, i) => `$${i + 1}${isJ(k) ? "::jsonb" : ""}`);

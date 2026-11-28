@@ -1,4 +1,4 @@
-import { ReactNode, useEffect, useState } from "react";
+import { ReactNode, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { img, rupiah } from "../lib/api";
 
@@ -93,6 +93,35 @@ export function Md({ text }: { text: string }) {
         if (lines.every((l) => /^\d+\. /.test(l))) return <ol key={i} className="list-decimal pl-6">{lines.map((l, j) => <li key={j}>{l.replace(/^\d+\. /, "")}</li>)}</ol>;
         return <p key={i}>{blk}</p>;
       })}
+    </div>
+  );
+}
+
+// Carousel foto ala Instagram: geser/scroll horizontal, penanda 1/N dan titik
+export function Carousel({ photos }: { photos: Photo[] }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [i, setI] = useState(0);
+  const [open, setOpen] = useState(false);
+  const go = (n: number) => { const el = ref.current; if (el) el.scrollTo({ left: n * el.clientWidth, behavior: "smooth" }); };
+  const arrow = "absolute top-1/2 hidden -translate-y-1/2 rounded-full bg-white/90 px-3 py-1 shadow md:block";
+  return (
+    <div className="relative">
+      <div ref={ref} onScroll={(e) => setI(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))} className="flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {photos.map((p, k) => (
+          <button key={k} type="button" onClick={() => setOpen(true)} className="w-full shrink-0 snap-center" aria-label={`Perbesar foto ${k + 1} dari ${photos.length}`}>
+            <Img src={p.url} alt={p.alt} w={800} className="aspect-square w-full object-cover" />
+          </button>
+        ))}
+      </div>
+      {photos.length > 1 && (
+        <>
+          <span className="absolute right-3 top-3 rounded-full bg-black/60 px-2 py-0.5 text-xs text-white">{i + 1}/{photos.length}</span>
+          {i > 0 && <button type="button" onClick={() => go(i - 1)} aria-label="Foto sebelumnya" className={`${arrow} left-2`}>‹</button>}
+          {i < photos.length - 1 && <button type="button" onClick={() => go(i + 1)} aria-label="Foto berikutnya" className={`${arrow} right-2`}>›</button>}
+          <div className="absolute bottom-3 left-0 right-0 flex justify-center gap-1.5">{photos.map((_, k) => <span key={k} className={`h-1.5 w-1.5 rounded-full shadow ${k === i ? "bg-white" : "bg-white/50"}`} />)}</div>
+        </>
+      )}
+      {open && <Lightbox photos={photos} index={i} onClose={() => setOpen(false)} />}
     </div>
   );
 }

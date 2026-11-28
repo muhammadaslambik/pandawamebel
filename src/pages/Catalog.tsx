@@ -1,7 +1,7 @@
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useFetch, rupiah } from "../lib/api";
 import { useSettings, useSeo, waLink } from "../lib/settings";
-import { Badge, Img, Photos, ProductCard, ProjectCard, State } from "../components/ui";
+import { Badge, Carousel, Img, Photos, ProductCard, ProjectCard, State } from "../components/ui";
 
 export function Products() {
   useSeo("Katalog Produk Mebel HPL & Aluminium | Pandawa Mebel", "Kitchen set, lemari, backdrop TV, dan partisi aluminium custom di Demak.");
@@ -89,7 +89,18 @@ export function GalleryPage() {
   return (
     <div className="container-x py-10"><h1 className="h1">Galeri</h1>
       <State loading={loading} error={error} empty={!data?.length}>
-        <div className="mt-6"><Photos photos={(data || []).map((g) => ({ url: g.image_url, alt: g.title || g.caption }))} /></div>
+        <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          {data?.map((g) => {
+            const photos = (g.images?.length ? g.images : [{ url: g.image_url }]).map((p: any) => ({ url: p.url, alt: p.alt || g.title }));
+            return (
+              <article key={g.id} className="card">
+                <h2 className="p-3 font-semibold">{g.title}</h2>
+                <Carousel photos={photos} />
+                {g.caption && <p className="p-3 text-sm text-wood-700">{g.caption}</p>}
+              </article>
+            );
+          })}
+        </div>
       </State>
     </div>
   );

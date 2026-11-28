@@ -20,8 +20,8 @@ export const CFG: Record<string, Cfg> = {
     { k: "title", l: "Judul proyek", t: "text" }, { k: "client", l: "Klien (opsional)", t: "text" }, { k: "location", l: "Lokasi", t: "text" },
     { k: "year", l: "Tahun", t: "number" }, mat, { k: "description", l: "Deskripsi", t: "textarea", rows: 5 }, pub, { k: "images", l: "Galeri", t: "images", def: [] }] },
   gallery: { title: "Galeri", cols: [["title", "Judul"], ["sort_order", "Urutan"], ["published", "Tayang"]], fields: [
-    { k: "image_url", fk: "file_id", l: "Foto", t: "image" }, { k: "title", l: "Judul", t: "text" }, { k: "caption", l: "Keterangan", t: "text" },
-    { k: "sort_order", l: "Urutan", t: "number", def: 0 }, pub] },
+    { k: "title", l: "Judul", t: "text" }, { k: "caption", l: "Keterangan", t: "text" },
+    { k: "sort_order", l: "Urutan", t: "number", def: 0 }, pub, { k: "images", l: "Foto album (bisa banyak; urutan = urutan geser)", t: "images", def: [] }] },
   posts: { title: "Artikel", cols: [["title", "Judul"], ["status", "Status"]], fields: [
     { k: "title", l: "Judul", t: "text" }, { k: "excerpt", l: "Ringkasan", t: "textarea", rows: 2 },
     { k: "content", l: "Isi (markdown: ## judul, - daftar, 1. daftar bernomor)", t: "textarea", rows: 12 },
@@ -41,7 +41,7 @@ function Form({ name, id, onClose, onSaved }: { name: string; id: number | null;
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState("");
   useEffect(() => {
-    if (id) api(`/api/admin/${name}/${id}`).then((d) => setV({ ...d, specs: specsToText(d.specs), price: d.price ?? "", category_id: d.category_id ?? "" })).catch((e) => setErr(e.message));
+    if (id) api(`/api/admin/${name}/${id}`).then((d) => setV({ ...d, specs: specsToText(d.specs), price: d.price ?? "", category_id: d.category_id ?? "", images: d.images?.length ? d.images : d.image_url ? [{ url: d.image_url, fileId: d.file_id || "", alt: d.title || "" }] : d.images ?? [] })).catch((e) => setErr(e.message));
   }, [id, name]);
   async function submit(e: FormEvent) {
     e.preventDefault(); setSaving(true); setErr("");
@@ -51,6 +51,8 @@ function Form({ name, id, onClose, onSaved }: { name: string; id: number | null;
       if (f.t === "specs") b[f.k] = textToSpecs(v[f.k] || "");
       if (f.t === "image" && !v[f.k]) { b[f.k] = f.k === "cover_url" ? null : v[f.k]; if (f.fk) b[f.fk] = v[f.fk] || null; }
     }
+    // Buang nilai null agar nilai bawaan validasi dipakai (kecuali kolom yang memang boleh kosong)
+    for (const k of Object.keys(b)) if (b[k] === null && !["category_id", "price", "year", "cover_url", "cover_file_id"].includes(k)) delete b[k];
     try { await api(`/api/admin/${name}${id ? "/" + id : ""}`, { method: id ? "PUT" : "POST", body: b }); toast("Berhasil disimpan"); onSaved(); }
     catch (x: any) { setErr(x.message); toast(x.message, false); }
     setSaving(false);
