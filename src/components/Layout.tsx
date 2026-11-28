@@ -22,8 +22,14 @@ export default function Layout() {
       <header className="sticky top-0 z-40 border-b border-wood-200 bg-wood-50/95 backdrop-blur">
         <div className="container-x flex items-center justify-between py-3">
           <Link to="/" className="font-display text-xl font-bold text-wood-900">Pandawa <span className="text-accent-600">Mebel</span></Link>
-          <button className="rounded border border-wood-300 px-3 py-1 md:hidden" onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Menu">Menu</button>
-          <nav className="hidden md:flex" aria-label="Utama">{nav.map(([to, l]) => <NavLink key={to} to={to} end={to === "/"} className={link(to)}>{l}</NavLink>)}</nav>
+          <div className="flex items-center gap-1">
+            <nav className="hidden md:flex" aria-label="Utama">{nav.map(([to, l]) => <NavLink key={to} to={to} end={to === "/"} className={link(to)}>{l}</NavLink>)}</nav>
+            {/* Tombol akun: masuk ke panel admin (CMS) */}
+            <Link to="/admin" aria-label="Masuk admin" title="Masuk admin" className="rounded-full p-2 text-wood-700 hover:bg-wood-100 hover:text-accent-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8" /></svg>
+            </Link>
+            <button className="rounded border border-wood-300 px-3 py-1 md:hidden" onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Menu">Menu</button>
+          </div>
         </div>
         {open && <nav className="container-x flex flex-col pb-3 md:hidden" aria-label="Utama seluler">{nav.map(([to, l]) => <NavLink key={to} to={to} end={to === "/"} className={link(to)}>{l}</NavLink>)}</nav>}
       </header>
