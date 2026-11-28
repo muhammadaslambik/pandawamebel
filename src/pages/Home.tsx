@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { useFetch } from "../lib/api";
+import { img, useFetch } from "../lib/api";
 import { useSettings, useSeo, waLink } from "../lib/settings";
 import { ProductCard, ProjectCard, State } from "../components/ui";
 
@@ -12,14 +12,18 @@ const perks = [
 
 export default function Home() {
   const s = useSettings();
-  useSeo(s.seo_title || "Pandawa Mebel | Mebel HPL & Aluminium di Demak", s.seo_description);
+  // Latar hero: gambar dari Pengaturan (admin) jika ada, jika tidak pakai /hero.jpg bawaan
+  const heroSrc = /^(\/api\/media\/\d+|https:\/\/)/.test(s.hero_image || "") ? img(s.hero_image, 2000) : "/hero.jpg";
+  useSeo(s.seo_title || "Pandawa Mebel | Mebel HPL & Aluminium di Demak", s.seo_description, heroSrc);
   const prods = useFetch<any[]>("/api/public/products?featured=1&limit=6");
   const projs = useFetch<any[]>("/api/public/projects?limit=3");
   const testi = useFetch<any[]>("/api/public/testimonials");
   return (
     <>
-      <section className="bg-wood-900 text-white">
-        <div className="container-x py-16 md:py-24">
+      <section className="relative overflow-hidden bg-wood-900 text-white">
+        <img src={heroSrc} alt="" className="absolute inset-0 h-full w-full object-cover" />
+        <div className="absolute inset-0 bg-black/55 md:bg-transparent md:bg-gradient-to-r md:from-black/60 md:via-black/10 md:to-transparent" aria-hidden />
+        <div className="container-x relative py-20 md:py-32">
           <h1 className="max-w-2xl font-display text-4xl font-bold md:text-5xl">{s.hero_title || "Mebel HPL & Aluminium Custom"}</h1>
           <p className="mt-4 max-w-xl text-wood-200">{s.hero_subtitle}</p>
           <div className="mt-8 flex flex-wrap gap-3">

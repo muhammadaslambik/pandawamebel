@@ -2,7 +2,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, img, useFetch } from "../lib/api";
 import { Icon } from "./icons";
-import { Pager, toast } from "./bits";
+import { ImageUploader, Pager, toast } from "./bits";
 
 export function Login({ onDone }: { onDone: (u: any) => void }) {
   const [f, setF] = useState({ email: "", password: "" });
@@ -136,6 +136,11 @@ export function SettingsPage() {
   if (!v) return <p>Memuat…</p>;
   return (
     <form onSubmit={save} className="max-w-2xl space-y-4"><h1 className="h1">Pengaturan Situs</h1>
+      <div>
+        <p className="text-sm font-medium">Gambar latar hero (lebar minimal 1920 px, rasio sekitar 3:1; sisi kiri sebaiknya gelap/polos untuk teks)</p>
+        <div className="mt-2"><ImageUploader max={1} value={v.hero_image ? [{ url: v.hero_image }] : []} onChange={(l) => setV({ ...v, hero_image: l[0]?.url || "" })} /></div>
+        <p className="mt-1 text-xs text-wood-500">Kosongkan (hapus gambar) untuk memakai gambar bawaan. Jangan lupa klik Simpan pengaturan.</p>
+      </div>
       {SET.map(([k, l, big]) => (
         <label key={k} className="block text-sm font-medium">{l}
           {big ? <textarea rows={3} className="input mt-1 font-normal" value={v[k] || ""} onChange={(e) => setV({ ...v, [k]: e.target.value })} />

@@ -99,7 +99,7 @@ export const messageStatusSchema = z.object({
 // Kunci pengaturan yang boleh diubah dari admin
 export const SETTING_KEYS = [
   "business_name","tagline","hero_title","hero_subtitle","whatsapp","email","address",
-  "instagram","facebook","tiktok","opening_hours","maps_embed","seo_title","seo_description",
+  "instagram","facebook","tiktok","opening_hours","maps_embed","seo_title","seo_description","hero_image",
 ] as const;
 
 export const settingsSchema = z.object(
