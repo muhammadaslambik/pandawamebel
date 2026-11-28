@@ -20,12 +20,12 @@ export default function Layout() {
     <div className="site-bg flex min-h-screen flex-col">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }} />
       <header className="site-header sticky top-0 z-40 backdrop-blur">
-        <div className="container-x flex items-center justify-between py-3">
-          <Link to="/" aria-label="Pandawa Mebel - Beranda" className="shrink-0"><img src="/logo.png" alt="Pandawa Mebel" width="640" height="189" className="h-10 w-auto md:h-12" /></Link>
+        <div className="container-x flex items-center justify-between py-2">
+          <Link to="/" aria-label="Pandawa Mebel - Beranda" className="shrink-0"><img src="/logo.png" alt="Pandawa Mebel" width="640" height="189" className="h-8 w-auto md:h-9" /></Link>
           <div className="flex items-center gap-1">
             <nav className="hidden md:flex" aria-label="Utama">{nav.map(([to, l]) => <NavLink key={to} to={to} end={to === "/"} className={link(to)}>{l}</NavLink>)}</nav>
             {/* Tombol akun: masuk ke panel admin (CMS) */}
-            <Link to="/admin" aria-label="Masuk admin" title="Masuk admin" className="rounded-full p-2 text-wood-700 hover:bg-wood-100 hover:text-accent-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500">
+            <Link to="/admin" aria-label="Masuk admin" title="Masuk admin" className="rounded-full p-1.5 text-wood-700 hover:bg-wood-100 hover:text-accent-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500">
               <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8" /></svg>
             </Link>
             <button className="rounded border border-wood-300 px-3 py-1 md:hidden" onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Menu">Menu</button>
