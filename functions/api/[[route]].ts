@@ -86,7 +86,7 @@ app.put("/admin/settings", async (c) => {
 app.get("/admin/stats", async (c) =>
   c.json((await getDb(c.env)(
     `SELECT (SELECT COUNT(*)::int FROM products) products, (SELECT COUNT(*)::int FROM projects) projects,
-            (SELECT COUNT(*)::int FROM posts) posts, (SELECT COUNT(*)::int FROM messages WHERE status='baru') messages`
+            (SELECT COUNT(*)::int FROM posts) posts, (SELECT COUNT(*)::int FROM gallery) gallery, (SELECT COUNT(*)::int FROM testimonials) testimonials, (SELECT COUNT(*)::int FROM messages WHERE status='baru') messages`
   ))[0])
 );
 

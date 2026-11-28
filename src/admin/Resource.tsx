@@ -1,4 +1,5 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { api, useFetch } from "../lib/api";
 import { ImageUploader, Pager, toast } from "./bits";
 
@@ -93,6 +94,10 @@ export default function Resource({ name }: { name: string }) {
   const [data, setData] = useState<any>({ rows: [], total: 0, size: 10 });
   const [loading, setLoading] = useState(true); const [error, setError] = useState("");
   const [edit, setEdit] = useState<number | null | undefined>(undefined); // undefined=tutup, null=baru
+  const [sp, setSp] = useSearchParams();
+  // ?q=... dari kotak pencarian atas, ?new=1 dari tombol "Baru"/Aksi cepat
+  useEffect(() => { const x = sp.get("q") || ""; setQ(x); setQi(x); setPage(1); }, [sp]);
+  useEffect(() => { if (sp.get("new")) { setEdit(null); const n = new URLSearchParams(sp); n.delete("new"); setSp(n, { replace: true }); } }, [sp]);
   const load = useCallback(() => {
     setLoading(true);
     api(`/api/admin/${name}?q=${encodeURIComponent(q)}&page=${page}`).then(setData).catch((e) => setError(e.message)).finally(() => setLoading(false));

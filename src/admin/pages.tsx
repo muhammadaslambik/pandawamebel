@@ -1,5 +1,7 @@
 import { FormEvent, useEffect, useState } from "react";
-import { api, useFetch } from "../lib/api";
+import { Link } from "react-router-dom";
+import { api, img, useFetch } from "../lib/api";
+import { Icon } from "./icons";
 import { Pager, toast } from "./bits";
 
 export function Login({ onDone }: { onDone: (u: any) => void }) {
@@ -12,25 +14,74 @@ export function Login({ onDone }: { onDone: (u: any) => void }) {
   }
   return (
     <div className="flex min-h-screen items-center justify-center p-4">
-      <form onSubmit={submit} className="card w-full max-w-sm space-y-4 p-6">
-        <h1 className="font-display text-2xl font-bold">Masuk Admin</h1>
+      <form onSubmit={submit} className="card w-full max-w-sm space-y-4 p-7">
+        <div className="flex items-center gap-3">
+          <span className="adm-avatar">P</span>
+          <div><p className="serif text-xl font-bold leading-tight">Pandawa Mebel</p><p className="text-xs font-semibold uppercase tracking-[0.25em] text-accent-600">CMS</p></div>
+        </div>
+        <h1 className="serif text-2xl font-bold">Masuk Admin</h1>
         <label className="block text-sm">Email<input type="email" required className="input mt-1" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></label>
         <label className="block text-sm">Password<input type="password" required className="input mt-1" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></label>
         {err && <p role="alert" className="text-sm text-red-700">{err}</p>}
         <button className="btn-primary w-full" disabled={busy}>{busy ? "Memeriksa…" : "Masuk"}</button>
+        <a href="/" className="block text-center text-sm text-wood-500 underline">← Kembali ke situs</a>
       </form>
     </div>
   );
 }
 
 export function Dashboard() {
-  const { data, error, loading } = useFetch<any>("/api/admin/stats");
-  const items: [string, string][] = [["products", "Produk"], ["projects", "Proyek"], ["posts", "Artikel"], ["messages", "Pesan baru"]];
+  const stats = useFetch<any>("/api/admin/stats");
+  const latest = useFetch<any>("/api/admin/products?page=1");
+  const today = new Date().toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const cards: [string, string, string, string][] = [
+    ["products", "Produk", "box", "di katalog"], ["projects", "Proyek", "briefcase", "portofolio"], ["posts", "Artikel", "file", "draf dan terbit"],
+    ["gallery", "Album galeri", "image", "di galeri"], ["testimonials", "Testimoni", "quote", "dari pelanggan"], ["messages", "Pesan baru", "inbox", "perlu dibalas"],
+  ];
+  const quick: [string, string, string][] = [
+    ["/admin/produk?new=1", "Tambah produk", "plus"], ["/admin/proyek?new=1", "Tambah proyek", "plus"], ["/admin/artikel?new=1", "Tulis artikel", "file"],
+    ["/admin/galeri?new=1", "Buat album galeri", "image"], ["/admin/pesan", "Lihat pesan masuk", "inbox"], ["/admin/pengaturan", "Pengaturan situs", "settings"],
+  ];
   return (
-    <div><h1 className="h1">Dashboard</h1>
-      {error && <p role="alert" className="mt-4 text-red-700">{error}</p>}
-      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {items.map(([k, l]) => <div key={k} className="card p-5"><p className="text-sm text-wood-500">{l}</p><p className="font-display text-3xl font-bold">{loading ? "…" : data?.[k] ?? 0}</p></div>)}
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-4">
+          <span className="adm-tile hidden sm:inline-flex"><Icon n="dashboard" /></span>
+          <div><h1 className="h1">Selamat datang, Admin</h1><p className="text-sm text-wood-500">{today} • Admin</p></div>
+        </div>
+        <Link to="/admin/produk?new=1" className="btn-primary"><Icon n="plus" size={16} className="mr-1.5" />Produk Baru</Link>
+      </div>
+      {stats.error && <p role="alert" className="text-red-700">{stats.error}</p>}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
+        {cards.map(([k, l, ic, sub]) => (
+          <div key={k} className="card p-4">
+            <span className="adm-tile"><Icon n={ic} size={19} /></span>
+            <p className="serif mt-3 text-3xl font-bold">{stats.loading ? "…" : stats.data?.[k] ?? 0}</p>
+            <p className="text-sm font-semibold">{l}</p><p className="text-xs text-wood-500">{sub}</p>
+          </div>
+        ))}
+      </div>
+      <div className="grid gap-4 lg:grid-cols-3">
+        <section className="card p-5 lg:col-span-2">
+          <div className="flex items-center justify-between"><h2 className="serif text-xl font-bold">Produk terbaru</h2><Link to="/admin/produk" className="text-sm text-accent-600">Lihat semua →</Link></div>
+          <ul className="mt-3 divide-y divide-wood-200">
+            {latest.loading && <li className="py-4 text-sm text-wood-500">Memuat…</li>}
+            {!latest.loading && !latest.data?.rows?.length && <li className="py-4 text-sm text-wood-500">Belum ada produk.</li>}
+            {latest.data?.rows?.slice(0, 5).map((p: any) => (
+              <li key={p.id} className="flex items-center gap-3 py-3">
+                {p.images?.[0]?.url ? <img src={img(p.images[0].url, 120)} alt="" className="h-12 w-16 shrink-0 rounded-lg object-cover" /> : <span className="adm-tile h-12 w-16 shrink-0"><Icon n="box" /></span>}
+                <div className="min-w-0 flex-1"><p className="truncate font-semibold">{p.name}</p><p className="text-xs text-wood-500">{p.material}</p></div>
+                <span className={`adm-badge ${p.published ? "adm-ok" : ""}`}>{p.published ? "Tayang" : "Draf"}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+        <section className="card p-5">
+          <h2 className="serif text-xl font-bold">Aksi cepat</h2>
+          <div className="mt-3 space-y-2">
+            {quick.map(([to, l, ic]) => <Link key={to} to={to} className="adm-link"><span className="flex items-center gap-2"><Icon n={ic} size={17} />{l}</span><Icon n="arrow" size={16} /></Link>)}
+          </div>
+        </section>
       </div>
     </div>
   );

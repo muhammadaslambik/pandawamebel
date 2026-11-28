@@ -11,3 +11,44 @@
   .container-x { @apply mx-auto w-full max-w-6xl px-4; }
   .h1 { @apply font-display text-3xl font-bold text-wood-900 md:text-4xl; }
 }
+
+/* ===== Tema panel admin: gelap hangat + emas (mirip CMS Memori Sejarah) ===== */
+.admin { --bg:#120d09; --surface:#1c150f; --surface2:#271c13; --border:#35281b; --text:#f4eadb; --muted:#ad9880; --gold:#e6b65f; --g1:#ecc16c; --g2:#c58a2d; --danger:#f87171; --ok:#4ade80; color-scheme:dark; background:var(--bg); color:var(--text); min-height:100vh; }
+.admin[data-theme="light"] { --bg:#f6f0e6; --surface:#ffffff; --surface2:#f1e8da; --border:#e2d2ba; --text:#2b2118; --muted:#7a6650; --gold:#9a5f14; --danger:#b91c1c; --ok:#15803d; color-scheme:light; }
+.admin .serif, .admin .h1 { font-family:"Playfair Display", Georgia, serif; }
+.admin .h1 { color:var(--text); font-size:1.9rem; line-height:1.2; }
+.admin .text-red-700 { color:var(--danger); }
+.admin .text-wood-500, .admin .text-wood-700 { color:var(--muted); }
+.admin .text-accent-600 { color:var(--gold); }
+.admin .border-wood-200, .admin .border-wood-300 { border-color:var(--border); }
+.admin .bg-white { background:var(--surface); }
+.admin .bg-wood-100 { background:var(--surface2); }
+.admin .card { background:var(--surface); border-color:var(--border); border-radius:1rem; color:var(--text); }
+.admin .input { background:var(--surface2); border-color:var(--border); color:var(--text); }
+.admin .input::placeholder { color:var(--muted); }
+.admin .input:focus { border-color:var(--gold); --tw-ring-color:var(--gold); }
+.admin .btn-primary { background:linear-gradient(135deg,var(--g1),var(--g2)); color:#2b1a08; font-weight:600; }
+.admin .btn-primary:hover { filter:brightness(1.08); }
+.admin .btn-ghost { background:transparent; border-color:var(--border); color:var(--text); }
+.admin .btn-ghost:hover { background:var(--surface2); }
+.admin .btn-danger { background:var(--danger); color:#fff; }
+.admin select option { background:var(--surface); color:var(--text); }
+.admin table th { color:var(--muted); font-weight:600; }
+.admin details > summary { cursor:pointer; }
+.adm-side { background:#16100a; color:#e9dcc7; border-right:1px solid #2a1e13; }
+.adm-label { font-size:.68rem; letter-spacing:.14em; text-transform:uppercase; color:#8d7a62; padding:0 .85rem; margin:1.1rem 0 .35rem; }
+.adm-nav { display:flex; align-items:center; gap:.75rem; padding:.6rem .85rem; border-radius:.8rem; color:#cdbca2; font-size:.9rem; font-weight:500; transition:background .15s; }
+.adm-nav:hover { background:#241a11; color:#f4eadb; }
+.adm-nav.active { background:linear-gradient(135deg,var(--g1),var(--g2)); color:#2b1a08; font-weight:600; }
+.adm-top { background:color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter:blur(8px); border-bottom:1px solid var(--border); }
+.adm-icon { position:relative; display:inline-flex; align-items:center; justify-content:center; width:2.4rem; height:2.4rem; border-radius:.8rem; color:var(--muted); }
+.adm-icon:hover { background:var(--surface2); color:var(--text); }
+.adm-search { background:var(--surface); border:1px solid var(--border); border-radius:999px; }
+.adm-search input { background:transparent; outline:none; color:var(--text); width:100%; }
+.adm-avatar { width:2.4rem; height:2.4rem; border-radius:999px; background:linear-gradient(135deg,var(--g1),var(--g2)); color:#2b1a08; font-weight:700; display:inline-flex; align-items:center; justify-content:center; }
+.adm-tile { width:2.5rem; height:2.5rem; border-radius:.8rem; background:var(--surface2); color:var(--gold); display:inline-flex; align-items:center; justify-content:center; }
+.adm-dot { background:var(--g2); color:#2b1a08; font-size:.65rem; font-weight:700; border-radius:999px; min-width:1.1rem; height:1.1rem; display:inline-flex; align-items:center; justify-content:center; padding:0 .3rem; }
+.adm-badge { display:inline-block; border-radius:999px; padding:.1rem .6rem; font-size:.72rem; font-weight:600; background:var(--surface2); color:var(--muted); }
+.adm-ok { background:color-mix(in srgb, var(--ok) 15%, transparent); color:var(--ok); }
+.adm-link { display:flex; align-items:center; justify-content:space-between; gap:.75rem; padding:.8rem 1rem; border:1px solid var(--border); border-radius:.9rem; font-size:.9rem; color:var(--text); }
+.adm-link:hover { background:var(--surface2); border-color:var(--gold); }
