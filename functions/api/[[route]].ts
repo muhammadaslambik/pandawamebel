@@ -1,0 +1,208 @@
+import { Hono } from "hono";
+import { handle } from "hono/cloudflare-pages";
+import { getCookie, setCookie, deleteCookie } from "hono/cookie";
+import { z } from "zod";
+import type { Env } from "../_lib/env";
+import { getDb } from "../_lib/db";
+import { hashPassword, verifyPassword, signToken, verifyToken } from "../_lib/auth";
+import { slugify } from "../_lib/slug";
+import { allow } from "../_lib/ratelimit";
+import * as V from "../_lib/validators";
+
+type A = { Bindings: Env; Variables: { user: { sub: string; email: string } } };
+const app = new Hono<A>().basePath("/api");
+const ip = (c: any) => c.req.header("CF-Connecting-IP") || "local";
+const bad = (c: any, e: z.ZodError) => c.json({ error: e.issues.map((i) => i.message).join(", ") }, 422);
+const body = (c: any) => c.req.json().catch(() => ({}));
+
+// CORS ketat: hanya same-origin. Request tulis dari origin lain ditolak.
+app.use("*", async (c, next) => {
+  if (c.req.method !== "GET") {
+    const o = c.req.header("Origin");
+    if (o && new URL(o).host !== new URL(c.req.url).host) return c.json({ error: "Origin ditolak" }, 403);
+  }
+  await next();
+});
+
+// Middleware JWT untuk semua endpoint admin
+const guard = async (c: any, next: any) => {
+  try {
+    c.set("user", await verifyToken(getCookie(c, "pm_token") || "", c.env.JWT_SECRET));
+  } catch {
+    return c.json({ error: "Silakan login" }, 401);
+  }
+  await next();
+};
+["/auth/me", "/auth/password", "/imagekit-auth", "/admin/*"].forEach((p) => app.use(p, guard));
+
+// ===== Auth =====
+app.post("/auth/login", async (c) => {
+  const db = getDb(c.env);
+  if (!(await allow(db, `login:${ip(c)}`, 5, 900))) return c.json({ error: "Terlalu banyak percobaan. Coba lagi 15 menit lagi." }, 429);
+  const p = V.loginSchema.safeParse(await body(c));
+  if (!p.success) return bad(c, p.error);
+  const u = (await db("SELECT * FROM admin_users WHERE email=$1", [p.data.email.toLowerCase()]))[0];
+  if (!u || !(await verifyPassword(p.data.password, u.password_hash))) return c.json({ error: "Email atau password salah" }, 401);
+  const t = await signToken({ sub: String(u.id), email: u.email }, c.env.JWT_SECRET);
+  setCookie(c, "pm_token", t, { httpOnly: true, secure: new URL(c.req.url).protocol === "https:", sameSite: "Strict", path: "/", maxAge: 604800 });
+  return c.json({ email: u.email });
+});
+app.post("/auth/logout", (c) => { deleteCookie(c, "pm_token", { path: "/" }); return c.json({ ok: true }); });
+app.get("/auth/me", (c) => c.json({ email: c.get("user").email }));
+app.put("/auth/password", async (c) => {
+  const p = V.changePasswordSchema.safeParse(await body(c));
+  if (!p.success) return bad(c, p.error);
+  const db = getDb(c.env);
+  const u = (await db("SELECT * FROM admin_users WHERE id=$1", [c.get("user").sub]))[0];
+  if (!u || !(await verifyPassword(p.data.currentPassword, u.password_hash))) return c.json({ error: "Password lama salah" }, 400);
+  await db("UPDATE admin_users SET password_hash=$1 WHERE id=$2", [await hashPassword(p.data.newPassword), u.id]);
+  return c.json({ ok: true });
+});
+
+// ===== ImageKit: signature upload dibuat di server =====
+app.get("/imagekit-auth", async (c) => {
+  const token = crypto.randomUUID();
+  const expire = Math.floor(Date.now() / 1000) + 1800;
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(c.env.IMAGEKIT_PRIVATE_KEY), { name: "HMAC", hash: "SHA-1" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(token + expire));
+  const signature = [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  return c.json({ token, expire, signature, publicKey: c.env.IMAGEKIT_PUBLIC_KEY, urlEndpoint: c.env.IMAGEKIT_URL_ENDPOINT });
+});
+
+// ===== Pengaturan & statistik admin (didaftarkan SEBELUM rute generik) =====
+const getSettings = async (env: Env) =>
+  Object.fromEntries((await getDb(env)("SELECT key,value FROM settings")).map((r: any) => [r.key, r.value]));
+app.get("/admin/settings", async (c) => c.json(await getSettings(c.env)));
+app.put("/admin/settings", async (c) => {
+  const p = V.settingsSchema.safeParse(await body(c));
+  if (!p.success) return bad(c, p.error);
+  const db = getDb(c.env);
+  for (const [k, v] of Object.entries(p.data)) {
+    if (!(V.SETTING_KEYS as readonly string[]).includes(k) || v === undefined) continue;
+    await db("INSERT INTO settings(key,value) VALUES($1,$2) ON CONFLICT (key) DO UPDATE SET value=$2, updated_at=NOW()", [k, v]);
+  }
+  return c.json({ ok: true });
+});
+app.get("/admin/stats", async (c) =>
+  c.json((await getDb(c.env)(
+    `SELECT (SELECT COUNT(*)::int FROM products) products, (SELECT COUNT(*)::int FROM projects) projects,
+            (SELECT COUNT(*)::int FROM posts) posts, (SELECT COUNT(*)::int FROM messages WHERE status='baru') messages`
+  ))[0])
+);
+
+// ===== CRUD generik (konfigurasi per tabel; nama kolom statis, nilai selalu parameter) =====
+type RC = { t: string; s: z.ZodTypeAny; cols: string[]; json?: string[]; slug?: string; q: string[]; order: string };
+const R: Record<string, RC> = {
+  categories: { t: "categories", s: V.categorySchema, cols: ["name", "slug", "description", "sort_order"], slug: "name", q: ["name"], order: "sort_order, id" },
+  products: { t: "products", s: V.productSchema, cols: ["name", "slug", "category_id", "material", "description", "specs", "price", "featured", "published", "images"], json: ["specs", "images"], slug: "name", q: ["name"], order: "id DESC" },
+  projects: { t: "projects", s: V.projectSchema, cols: ["title", "slug", "client", "location", "year", "material", "description", "images", "published"], json: ["images"], slug: "title", q: ["title", "location"], order: "id DESC" },
+  gallery: { t: "gallery", s: V.gallerySchema, cols: ["title", "caption", "image_url", "file_id", "sort_order", "published"], q: ["title", "caption"], order: "sort_order, id DESC" },
+  posts: { t: "posts", s: V.postSchema, cols: ["title", "slug", "excerpt", "content", "cover_url", "cover_file_id", "status"], slug: "title", q: ["title"], order: "id DESC" },
+  testimonials: { t: "testimonials", s: V.testimonialSchema, cols: ["name", "role", "content", "rating", "published"], q: ["name", "content"], order: "id DESC" },
+  messages: { t: "messages", s: V.messageStatusSchema, cols: ["status"], q: ["name", "phone", "subject", "message"], order: "id DESC" },
+};
+
+async function save(c: any, name: string, id?: string) {
+  const r = R[name];
+  const p = r.s.safeParse(await body(c));
+  if (!p.success) return bad(c, p.error);
+  const d: any = { ...p.data };
+  if (r.slug) d.slug = slugify(d.slug || d[r.slug]) || "item";
+  const isJ = (k: string) => r.json?.includes(k);
+  const vals = r.cols.map((k) => (isJ(k) ? JSON.stringify(d[k] ?? []) : d[k] ?? null));
+  const ph = r.cols.map((k, i) => `$${i + 1}${isJ(k) ? "::jsonb" : ""}`);
+  const db = getDb(c.env);
+  try {
+    const rows = id
+      ? await db(`UPDATE ${r.t} SET ${r.cols.map((k, i) => `${k}=${ph[i]}`).join(",")} WHERE id=$${r.cols.length + 1} RETURNING *`, [...vals, id])
+      : await db(`INSERT INTO ${r.t} (${r.cols.join(",")}) VALUES (${ph.join(",")}) RETURNING *`, vals);
+    if (!rows[0]) return c.json({ error: "Data tidak ditemukan" }, 404);
+    if (name === "posts")
+      await db(`UPDATE posts SET published_at = CASE WHEN status='published' THEN COALESCE(published_at,NOW()) ELSE NULL END WHERE id=$1`, [rows[0].id]);
+    return c.json(rows[0]);
+  } catch (e: any) {
+    return c.json({ error: String(e.message).includes("unique") ? "Slug sudah dipakai, ganti judul/nama" : "Gagal menyimpan" }, 409);
+  }
+}
+
+app.get("/admin/:res", async (c) => {
+  const r = R[c.req.param("res")];
+  if (!r) return c.notFound();
+  const q = c.req.query("q") || "";
+  const page = Math.max(1, parseInt(c.req.query("page") || "1", 10) || 1);
+  const size = 10;
+  const where = q ? `WHERE ${r.q.map((k) => `${k} ILIKE $1`).join(" OR ")}` : "";
+  const prm = q ? [`%${q}%`] : [];
+  const db = getDb(c.env);
+  const [rows, cnt] = await Promise.all([
+    db(`SELECT * FROM ${r.t} ${where} ORDER BY ${r.order} LIMIT ${size} OFFSET ${(page - 1) * size}`, prm),
+    db(`SELECT COUNT(*)::int n FROM ${r.t} ${where}`, prm),
+  ]);
+  return c.json({ rows, total: cnt[0].n, page, size });
+});
+app.get("/admin/:res/:id", async (c) => {
+  const r = R[c.req.param("res")];
+  if (!r) return c.notFound();
+  const row = (await getDb(c.env)(`SELECT * FROM ${r.t} WHERE id=$1`, [c.req.param("id")]))[0];
+  return row ? c.json(row) : c.json({ error: "Data tidak ditemukan" }, 404);
+});
+app.post("/admin/:res", (c) => (R[c.req.param("res")] && c.req.param("res") !== "messages" ? save(c, c.req.param("res")) : c.notFound()));
+app.put("/admin/:res/:id", (c) => (R[c.req.param("res")] ? save(c, c.req.param("res"), c.req.param("id")) : c.notFound()));
+app.delete("/admin/:res/:id", async (c) => {
+  const r = R[c.req.param("res")];
+  if (!r) return c.notFound();
+  await getDb(c.env)(`DELETE FROM ${r.t} WHERE id=$1`, [c.req.param("id")]);
+  return c.json({ ok: true });
+});
+
+// ===== API publik (hanya data yang sudah publish) =====
+app.get("/public/settings", async (c) => c.json(await getSettings(c.env)));
+app.get("/public/categories", async (c) => c.json(await getDb(c.env)("SELECT id,name,slug FROM categories ORDER BY sort_order,id")));
+app.get("/public/products", async (c) => {
+  const w = ["p.published"]; const prm: any[] = [];
+  const q = c.req.query("q"), cat = c.req.query("category"), mat = c.req.query("material");
+  if (q) { prm.push(`%${q}%`); w.push(`p.name ILIKE $${prm.length}`); }
+  if (cat) { prm.push(cat); w.push(`c.slug=$${prm.length}`); }
+  if (mat) { prm.push(mat); w.push(`p.material=$${prm.length}`); }
+  if (c.req.query("featured")) w.push("p.featured");
+  const lim = Math.min(60, parseInt(c.req.query("limit") || "60", 10) || 60);
+  return c.json(await getDb(c.env)(
+    `SELECT p.*, c.name category_name, c.slug category_slug FROM products p LEFT JOIN categories c ON c.id=p.category_id
+     WHERE ${w.join(" AND ")} ORDER BY p.featured DESC, p.id DESC LIMIT ${lim}`, prm));
+});
+app.get("/public/products/:slug", async (c) => {
+  const row = (await getDb(c.env)(
+    `SELECT p.*, c.name category_name FROM products p LEFT JOIN categories c ON c.id=p.category_id WHERE p.published AND p.slug=$1`, [c.req.param("slug")]))[0];
+  return row ? c.json(row) : c.json({ error: "Produk tidak ditemukan" }, 404);
+});
+app.get("/public/projects", async (c) => {
+  const lim = Math.min(60, parseInt(c.req.query("limit") || "60", 10) || 60);
+  return c.json(await getDb(c.env)(`SELECT * FROM projects WHERE published ORDER BY year DESC NULLS LAST, id DESC LIMIT ${lim}`));
+});
+app.get("/public/projects/:slug", async (c) => {
+  const row = (await getDb(c.env)("SELECT * FROM projects WHERE published AND slug=$1", [c.req.param("slug")]))[0];
+  return row ? c.json(row) : c.json({ error: "Proyek tidak ditemukan" }, 404);
+});
+app.get("/public/gallery", async (c) => c.json(await getDb(c.env)("SELECT * FROM gallery WHERE published ORDER BY sort_order, id DESC")));
+app.get("/public/posts", async (c) =>
+  c.json(await getDb(c.env)("SELECT id,title,slug,excerpt,cover_url,published_at FROM posts WHERE status='published' ORDER BY published_at DESC")));
+app.get("/public/posts/:slug", async (c) => {
+  const row = (await getDb(c.env)("SELECT * FROM posts WHERE status='published' AND slug=$1", [c.req.param("slug")]))[0];
+  return row ? c.json(row) : c.json({ error: "Artikel tidak ditemukan" }, 404);
+});
+app.get("/public/testimonials", async (c) => c.json(await getDb(c.env)("SELECT * FROM testimonials WHERE published ORDER BY id DESC")));
+app.post("/public/contact", async (c) => {
+  const b: any = await body(c);
+  if (b?.website) return c.json({ ok: true }); // honeypot terisi = bot, diam-diam diabaikan
+  const db = getDb(c.env);
+  if (!(await allow(db, `contact:${ip(c)}`, 5, 3600))) return c.json({ error: "Terlalu banyak pesan. Coba lagi nanti." }, 429);
+  const p = V.contactSchema.safeParse(b);
+  if (!p.success) return bad(c, p.error);
+  const d = p.data;
+  await db("INSERT INTO messages(name,phone,email,subject,message) VALUES($1,$2,$3,$4,$5)", [d.name, d.phone, d.email || null, d.subject || null, d.message]);
+  return c.json({ ok: true });
+});
+
+app.onError((e, c) => { console.error(e); return c.json({ error: "Terjadi kesalahan server" }, 500); });
+app.notFound((c) => c.json({ error: "Tidak ditemukan" }, 404));
+export const onRequest = handle(app);

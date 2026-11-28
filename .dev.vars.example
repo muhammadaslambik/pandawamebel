@@ -1,0 +1,7 @@
+# Salin ke .dev.vars untuk development lokal (wrangler). JANGAN commit .dev.vars
+DATABASE_URL=postgresql://USER:PASSWORD@HOST/DBNAME?sslmode=require
+JWT_SECRET=isi-dengan-string-acak-minimal-32-karakter
+IMAGEKIT_PUBLIC_KEY=public_xxxxxxxxxxxx
+IMAGEKIT_PRIVATE_KEY=private_xxxxxxxxxxxx
+IMAGEKIT_URL_ENDPOINT=https://ik.imagekit.io/ID_ANDA
+SITE_URL=http://localhost:8788

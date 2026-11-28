@@ -1,0 +1,79 @@
+import { useEffect, useState } from "react";
+import { api } from "../lib/api";
+
+// Notifikasi sukses/gagal
+export const toast = (m: string, ok = true) => window.dispatchEvent(new CustomEvent("toast", { detail: { m, ok } }));
+export function Toaster() {
+  const [t, setT] = useState<{ m: string; ok: boolean } | null>(null);
+  useEffect(() => {
+    const h = (e: any) => { setT(e.detail); setTimeout(() => setT(null), 3500); };
+    window.addEventListener("toast", h);
+    return () => window.removeEventListener("toast", h);
+  }, []);
+  return t ? <div role="status" className={`fixed right-4 top-4 z-[60] rounded-lg px-4 py-2 text-white shadow ${t.ok ? "bg-green-700" : "bg-red-700"}`}>{t.m}</div> : null;
+}
+
+export function Pager({ page, total, size, onPage }: { page: number; total: number; size: number; onPage: (p: number) => void }) {
+  const pages = Math.max(1, Math.ceil(total / size));
+  return (
+    <div className="mt-4 flex items-center justify-between text-sm">
+      <span>{total} data</span>
+      <div className="flex items-center gap-2">
+        <button className="btn-ghost" disabled={page <= 1} onClick={() => onPage(page - 1)}>Sebelumnya</button>
+        <span>{page} / {pages}</span>
+        <button className="btn-ghost" disabled={page >= pages} onClick={() => onPage(page + 1)}>Berikutnya</button>
+      </div>
+    </div>
+  );
+}
+
+export type Photo = { url: string; fileId?: string; alt?: string };
+
+// Upload drag & drop langsung ke ImageKit (signature dari /api/imagekit-auth)
+export function ImageUploader({ value, onChange, max = 12 }: { value: Photo[]; onChange: (v: Photo[]) => void; max?: number }) {
+  const [busy, setBusy] = useState(false);
+  const [drag, setDrag] = useState(false);
+  async function upload(files: File[]) {
+    setBusy(true);
+    let list = [...value];
+    try {
+      for (const f of files) {
+        if (list.length >= max) { toast(`Maksimal ${max} gambar`, false); break; }
+        if (!f.type.startsWith("image/") || f.size > 5 * 1024 * 1024) { toast("File harus gambar, maks 5 MB", false); continue; }
+        const a = await api("/api/imagekit-auth");
+        const fd = new FormData();
+        fd.append("file", f); fd.append("fileName", f.name); fd.append("publicKey", a.publicKey);
+        fd.append("signature", a.signature); fd.append("expire", String(a.expire)); fd.append("token", a.token); fd.append("folder", "/pandawamebel");
+        const r = await fetch("https://upload.imagekit.io/api/v1/files/upload", { method: "POST", body: fd });
+        const j = await r.json();
+        if (!r.ok) throw new Error(j.message || "Upload gagal");
+        list = [...list, { url: j.url, fileId: j.fileId, alt: "" }];
+        onChange(list);
+      }
+    } catch (e: any) { toast(e.message, false); }
+    setBusy(false);
+  }
+  const move = (i: number, d: number) => { const l = [...value]; const j = i + d; if (j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; onChange(l); };
+  return (
+    <div>
+      <div
+        onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
+        onDrop={(e) => { e.preventDefault(); setDrag(false); upload(Array.from(e.dataTransfer.files)); }}
+        className={`rounded-lg border-2 border-dashed p-4 text-center text-sm ${drag ? "border-accent-500 bg-accent-400/10" : "border-wood-300"}`}>
+        {busy ? "Mengunggah…" : <>Tarik gambar ke sini atau <label className="cursor-pointer text-accent-600 underline">pilih file<input type="file" accept="image/*" multiple hidden onChange={(e) => e.target.files && upload(Array.from(e.target.files))} /></label></>}
+      </div>
+      <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
+        {value.map((p, i) => (
+          <div key={p.url} className="rounded-lg border border-wood-200 p-1">
+            <img src={`${p.url}?tr=w-200,h-150,f-auto`} alt="Pratinjau" className="aspect-[4/3] w-full rounded object-cover" />
+            <div className="mt-1 flex justify-between text-xs">
+              <button type="button" onClick={() => move(i, -1)} aria-label="Geser maju">←</button>
+              <button type="button" onClick={() => move(i, 1)} aria-label="Geser mundur">→</button>
+              <button type="button" className="text-red-700" onClick={() => onChange(value.filter((_, x) => x !== i))}>Hapus</button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

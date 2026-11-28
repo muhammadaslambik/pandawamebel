@@ -1,0 +1,46 @@
+import { useEffect, useState } from "react";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
+import { useSettings, waLink } from "../lib/settings";
+
+const nav: [string, string][] = [["/", "Beranda"], ["/tentang", "Tentang"], ["/layanan", "Layanan"], ["/produk", "Produk"], ["/proyek", "Proyek"], ["/galeri", "Galeri"], ["/artikel", "Artikel"], ["/kontak", "Kontak"]];
+
+export default function Layout() {
+  const s = useSettings();
+  const [open, setOpen] = useState(false);
+  const { pathname } = useLocation();
+  useEffect(() => { window.scrollTo(0, 0); setOpen(false); }, [pathname]);
+  // Data terstruktur untuk SEO lokal
+  const ld = {
+    "@context": "https://schema.org", "@type": "FurnitureStore", name: s.business_name || "Pandawa Mebel", description: s.tagline,
+    telephone: s.whatsapp ? "+" + s.whatsapp : undefined, email: s.email, openingHours: s.opening_hours, url: location.origin,
+    address: { "@type": "PostalAddress", streetAddress: s.address, addressLocality: "Demak", addressRegion: "Jawa Tengah", addressCountry: "ID" },
+  };
+  const link = (to: string) => ({ isActive }: { isActive: boolean }) => `rounded px-3 py-2 text-sm font-medium ${isActive ? "text-accent-600" : "text-wood-700 hover:text-accent-600"}`;
+  return (
+    <div className="flex min-h-screen flex-col">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }} />
+      <header className="sticky top-0 z-40 border-b border-wood-200 bg-wood-50/95 backdrop-blur">
+        <div className="container-x flex items-center justify-between py-3">
+          <Link to="/" className="font-display text-xl font-bold text-wood-900">Pandawa <span className="text-accent-600">Mebel</span></Link>
+          <button className="rounded border border-wood-300 px-3 py-1 md:hidden" onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Menu">Menu</button>
+          <nav className="hidden md:flex" aria-label="Utama">{nav.map(([to, l]) => <NavLink key={to} to={to} end={to === "/"} className={link(to)}>{l}</NavLink>)}</nav>
+        </div>
+        {open && <nav className="container-x flex flex-col pb-3 md:hidden" aria-label="Utama seluler">{nav.map(([to, l]) => <NavLink key={to} to={to} end={to === "/"} className={link(to)}>{l}</NavLink>)}</nav>}
+      </header>
+      <main className="flex-1"><Outlet /></main>
+      <footer className="mt-16 bg-wood-900 text-wood-100">
+        <div className="container-x grid gap-6 py-10 md:grid-cols-3">
+          <div><p className="font-display text-lg font-bold">{s.business_name || "Pandawa Mebel"}</p><p className="mt-2 text-sm text-wood-300">{s.tagline}</p></div>
+          <div className="text-sm"><p className="font-semibold">Alamat</p><p className="mt-2 text-wood-300">{s.address}</p><p className="mt-2 text-wood-300">{s.opening_hours}</p></div>
+          <div className="text-sm"><p className="font-semibold">Hubungi kami</p>
+            <a className="mt-2 block underline" href={waLink(s)} target="_blank" rel="noopener noreferrer">WhatsApp</a>
+            {s.email && <a className="block underline" href={`mailto:${s.email}`}>{s.email}</a>}
+            {["instagram", "facebook", "tiktok"].map((k) => s[k] && <a key={k} className="block capitalize underline" href={s[k]} target="_blank" rel="noopener noreferrer">{k}</a>)}
+          </div>
+        </div>
+        <p className="border-t border-wood-700 py-4 text-center text-xs text-wood-300">© {new Date().getFullYear()} {s.business_name || "Pandawa Mebel"}</p>
+      </footer>
+      <a href={waLink(s)} target="_blank" rel="noopener noreferrer" aria-label="Chat WhatsApp" className="fixed bottom-4 right-4 z-40 rounded-full bg-green-700 px-5 py-3 font-semibold text-white shadow-lg hover:bg-green-600">WhatsApp</a>
+    </div>
+  );
+}

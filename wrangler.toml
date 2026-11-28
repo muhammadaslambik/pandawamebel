@@ -1,0 +1,11 @@
+name = "pandawamebel"
+compatibility_date = "2024-11-01"
+pages_build_output_dir = "./dist"
+
+# Rahasia JANGAN ditulis di sini. Isi lewat dashboard Cloudflare
+# (produksi) atau file .dev.vars (lokal).
+# Variabel non-rahasia boleh ditaruh di sini:
+[vars]
+SITE_URL = "https://pandawamebel.pages.dev"
+IMAGEKIT_PUBLIC_KEY = ""
+IMAGEKIT_URL_ENDPOINT = ""
