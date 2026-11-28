@@ -12,9 +12,7 @@
     "noEmit": true,
     "jsx": "react-jsx",
     "strict": true,
-    "types": ["@cloudflare/workers-types", "vite/client"],
-    "baseUrl": ".",
-    "paths": { "@/*": ["src/*"] }
+    "types": ["@cloudflare/workers-types", "vite/client"]
   },
   "include": ["src", "functions"],
   "references": [{ "path": "./tsconfig.node.json" }]
