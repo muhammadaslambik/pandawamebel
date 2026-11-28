@@ -18,40 +18,70 @@ export function State({ loading, error, empty, children }: { loading: boolean; e
   return <>{children}</>;
 }
 
+const noBar = "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
+
+// Layar penuh: foto berjajar tanpa jarak dalam satu strip yang mengikuti jari
+// (swipe 1 jari di HP, geser 2 jari di trackpad). Panah & keyboard juga bisa.
 export function Lightbox({ photos, index, onClose }: { photos: Photo[]; index: number; onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const cur = useRef(index);
   const [i, setI] = useState(index);
-  const go = (d: number) => setI((x) => (x + d + photos.length) % photos.length);
+  const snapTo = (n: number, smooth = true) => {
+    const el = ref.current;
+    if (el) el.scrollTo({ left: n * el.clientWidth, behavior: smooth ? "smooth" : "auto" });
+  };
   useEffect(() => {
-    const h = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); if (e.key === "ArrowRight") go(1); if (e.key === "ArrowLeft") go(-1); };
-    window.addEventListener("keydown", h);
-    return () => window.removeEventListener("keydown", h);
-  });
+    snapTo(index, false);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden"; // halaman di belakang tidak ikut bergulir
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+      if (e.key === "ArrowRight") snapTo(Math.min(cur.current + 1, photos.length - 1));
+      if (e.key === "ArrowLeft") snapTo(Math.max(cur.current - 1, 0));
+    };
+    const onResize = () => snapTo(cur.current, false);
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("resize", onResize);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", onResize);
+    };
+  }, []);
+  const arrow = "absolute top-1/2 hidden -translate-y-1/2 rounded-full bg-white/90 px-3 py-2 shadow md:block";
   return (
-    <div role="dialog" aria-modal="true" aria-label="Galeri foto" className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4">
+    <div role="dialog" aria-modal="true" aria-label="Galeri foto" className="fixed inset-0 z-50 bg-black">
+      <div
+        ref={ref}
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          const n = Math.round(el.scrollLeft / el.clientWidth);
+          if (n !== cur.current) { cur.current = n; setI(n); }
+        }}
+        className={`flex h-full snap-x snap-mandatory overflow-x-auto overscroll-x-contain ${noBar}`}
+      >
+        {photos.map((p, k) => (
+          <div key={k} className="flex h-full w-full shrink-0 snap-center items-center justify-center">
+            <img src={img(p.url, 1400)} alt={p.alt || ""} loading={Math.abs(k - index) < 2 ? "eager" : "lazy"} decoding="async" draggable={false} className="max-h-full max-w-full select-none object-contain" />
+          </div>
+        ))}
+      </div>
       <button onClick={onClose} className="absolute right-4 top-4 rounded bg-white/90 px-3 py-1" aria-label="Tutup">Tutup</button>
-      <button onClick={() => go(-1)} className="absolute left-2 rounded bg-white/90 px-3 py-2" aria-label="Sebelumnya">‹</button>
-      <img src={img(photos[i].url, 1400)} alt={photos[i].alt || ""} className="max-h-full max-w-full object-contain" />
-      <button onClick={() => go(1)} className="absolute right-2 rounded bg-white/90 px-3 py-2" aria-label="Berikutnya">›</button>
+      {photos.length > 1 && (
+        <>
+          <span className="absolute left-4 top-4 rounded-full bg-black/60 px-3 py-1 text-sm text-white">{i + 1}/{photos.length}</span>
+          {i > 0 && <button onClick={() => snapTo(i - 1)} className={`${arrow} left-3`} aria-label="Sebelumnya">‹</button>}
+          {i < photos.length - 1 && <button onClick={() => snapTo(i + 1)} className={`${arrow} right-3`} aria-label="Berikutnya">›</button>}
+        </>
+      )}
     </div>
   );
 }
 
-// Grid foto yang membuka lightbox
+// Foto di halaman detail: strip yang bisa digeser, klik untuk layar penuh
 export function Photos({ photos }: { photos: Photo[] }) {
-  const [open, setOpen] = useState<number | null>(null);
   if (!photos.length) return null;
-  return (
-    <>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-        {photos.map((p, i) => (
-          <button key={i} onClick={() => setOpen(i)} className="overflow-hidden rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500" aria-label={`Perbesar foto ${i + 1}`}>
-            <Img src={p.url} alt={p.alt} w={600} className="aspect-[4/3] w-full object-cover" />
-          </button>
-        ))}
-      </div>
-      {open !== null && <Lightbox photos={photos} index={open} onClose={() => setOpen(null)} />}
-    </>
-  );
+  return <div className="max-w-3xl overflow-hidden rounded-xl"><Carousel photos={photos} aspect="aspect-[4/3]" /></div>;
 }
 
 export const Badge = ({ children }: { children: ReactNode }) => <span className="rounded-full bg-wood-100 px-2 py-0.5 text-xs font-medium text-wood-700">{children}</span>;
@@ -97,8 +127,8 @@ export function Md({ text }: { text: string }) {
   );
 }
 
-// Carousel foto ala Instagram: geser/scroll horizontal, penanda 1/N dan titik
-export function Carousel({ photos }: { photos: Photo[] }) {
+// Carousel ala Instagram: foto menyambung tanpa jarak, mengikuti jari/trackpad, titik penanda & 1/N
+export function Carousel({ photos, aspect = "aspect-square" }: { photos: Photo[]; aspect?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const [i, setI] = useState(0);
   const [open, setOpen] = useState(false);
@@ -106,10 +136,10 @@ export function Carousel({ photos }: { photos: Photo[] }) {
   const arrow = "absolute top-1/2 hidden -translate-y-1/2 rounded-full bg-white/90 px-3 py-1 shadow md:block";
   return (
     <div className="relative">
-      <div ref={ref} onScroll={(e) => setI(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))} className="flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div ref={ref} onScroll={(e) => setI(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))} className={`flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain ${noBar}`}>
         {photos.map((p, k) => (
           <button key={k} type="button" onClick={() => setOpen(true)} className="w-full shrink-0 snap-center" aria-label={`Perbesar foto ${k + 1} dari ${photos.length}`}>
-            <Img src={p.url} alt={p.alt} w={800} className="aspect-square w-full object-cover" />
+            <Img src={p.url} alt={p.alt} w={800} className={`${aspect} w-full select-none object-cover`} />
           </button>
         ))}
       </div>
