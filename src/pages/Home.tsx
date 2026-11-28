@@ -23,12 +23,14 @@ export default function Home() {
       <section className="relative overflow-hidden bg-wood-900 text-white">
         <img src={heroSrc} alt="" className="absolute inset-0 h-full w-full object-cover" />
         <div className="absolute inset-0 bg-black/55 md:bg-transparent md:bg-gradient-to-r md:from-black/60 md:via-black/10 md:to-transparent" aria-hidden />
-        <div className="container-x relative py-20 md:py-32">
-          <h1 className="max-w-2xl font-display text-4xl font-bold md:text-5xl">{s.hero_title || "Mebel HPL & Aluminium Custom"}</h1>
-          <p className="mt-4 max-w-xl text-wood-200">{s.hero_subtitle}</p>
+        <div className="container-x relative py-16 md:py-28">
+          <div className="max-w-2xl rounded-3xl bg-black/40 p-6 shadow-2xl ring-1 ring-white/15 backdrop-blur-md md:p-10">
+          <h1 className="font-display text-4xl font-bold leading-tight [text-shadow:0_2px_14px_rgba(0,0,0,.55)] md:text-5xl">{s.hero_title || "Mebel HPL & Aluminium Custom"}</h1>
+          <p className="mt-4 text-base text-wood-100 [text-shadow:0_1px_8px_rgba(0,0,0,.6)] md:text-lg">{s.hero_subtitle}</p>
           <div className="mt-8 flex flex-wrap gap-3">
             <a href={waLink(s)} target="_blank" rel="noopener noreferrer" className="btn-primary">Konsultasi via WhatsApp</a>
             <Link to="/proyek" className="btn bg-white/10 text-white hover:bg-white/20">Lihat proyek kami</Link>
+          </div>
           </div>
         </div>
       </section>
@@ -47,7 +49,7 @@ export default function Home() {
           <div className="container-x grid gap-4 pt-6 sm:grid-cols-2 lg:grid-cols-3">{projs.data?.map((p) => <ProjectCard key={p.id} p={p} />)}</div>
         </State>
       </section>
-      <section className="bg-wood-100 py-12">
+      <section className="site-band py-12">
         <div className="container-x"><h2 className="h1">Proses kerja</h2>
           <ol className="mt-6 grid gap-3 md:grid-cols-5">{steps.map((t, i) => <li key={t} className="card p-4"><span className="text-sm text-wood-500">Langkah {i + 1}</span><p className="font-semibold">{t}</p></li>)}</ol>
         </div>
@@ -61,7 +63,7 @@ export default function Home() {
         </State>
       </section>
       <section className="container-x">
-        <div className="rounded-2xl bg-accent-600 p-8 text-white md:p-12">
+        <div className="rounded-3xl bg-gradient-to-br from-[#e07a35] via-[#b95a1e] to-[#5a4430] p-8 text-white shadow-lg md:p-12">
           <h2 className="font-display text-2xl font-bold">Punya rencana proyek mebel?</h2>
           <p className="mt-2">Ceritakan kebutuhan Anda, kami kirim estimasi biaya dan waktu pengerjaan.</p>
           <Link to="/kontak" className="btn mt-5 bg-white text-accent-600 hover:bg-wood-100">Minta penawaran</Link>

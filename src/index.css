@@ -52,3 +52,12 @@
 .adm-ok { background:color-mix(in srgb, var(--ok) 15%, transparent); color:var(--ok); }
 .adm-link { display:flex; align-items:center; justify-content:space-between; gap:.75rem; padding:.8rem 1rem; border:1px solid var(--border); border-radius:.9rem; font-size:.9rem; color:var(--text); }
 .adm-link:hover { background:var(--surface2); border-color:var(--gold); }
+
+/* ===== Tema situs publik: gradasi hangat yang elegan ===== */
+.site-bg { background: radial-gradient(1100px 520px at 8% -8%, rgba(255,244,226,.95), transparent 62%), radial-gradient(900px 480px at 100% 4%, rgba(246,222,190,.65), transparent 58%), linear-gradient(180deg,#fbf7f0 0%,#f5ebdc 52%,#efe1cc 100%); }
+.site-header { background: linear-gradient(180deg, rgba(241,229,209,.97), rgba(235,220,196,.95)); border-bottom:1px solid #dcc8a8; box-shadow:0 2px 14px rgba(90,68,48,.08); }
+.site-footer { background: linear-gradient(180deg,#33261b 0%,#241a12 100%); }
+.site-band { background: linear-gradient(180deg, rgba(236,220,196,.55), rgba(226,205,174,.55)); border-block:1px solid rgba(207,176,138,.35); }
+.site-bg .card { background: linear-gradient(180deg,#ffffff,#fcf6ec); border-color:#eadcc6; box-shadow:0 1px 2px rgba(90,68,48,.05), 0 8px 24px -12px rgba(90,68,48,.18); }
+.site-bg .btn-primary { background: linear-gradient(135deg,#e98a47,#c25a1b); box-shadow:0 6px 16px -6px rgba(194,90,27,.6); }
+.site-bg .btn-primary:hover { filter:brightness(1.07); }

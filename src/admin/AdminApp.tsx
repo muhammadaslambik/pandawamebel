@@ -54,7 +54,7 @@ export default function AdminApp() {
       <aside className={`adm-side fixed inset-y-0 left-0 z-40 flex w-64 flex-col transition-transform duration-200 ${drawer ? "translate-x-0" : "-translate-x-full"} ${collapsed ? "md:-translate-x-full" : "md:translate-x-0"}`}>
         <div className="flex items-center justify-between px-4 py-5">
           <div className="flex items-center gap-3">
-            <span className="adm-avatar">P</span>
+            <img src="/logo-mark.png" alt="" className="h-10 w-10 shrink-0" />
             <div><p className="serif text-lg font-bold leading-tight text-white">Pandawa Mebel</p><p className="text-[10px] font-semibold uppercase tracking-[0.25em]" style={{ color: "#e6b65f" }}>CMS</p></div>
           </div>
           <button className="adm-icon md:hidden" style={{ color: "#cdbca2" }} onClick={() => setDrawer(false)} aria-label="Tutup menu"><Icon n="x" /></button>

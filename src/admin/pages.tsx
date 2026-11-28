@@ -16,7 +16,7 @@ export function Login({ onDone }: { onDone: (u: any) => void }) {
     <div className="flex min-h-screen items-center justify-center p-4">
       <form onSubmit={submit} className="card w-full max-w-sm space-y-4 p-7">
         <div className="flex items-center gap-3">
-          <span className="adm-avatar">P</span>
+          <img src="/logo-mark.png" alt="" className="h-10 w-10 shrink-0" />
           <div><p className="serif text-xl font-bold leading-tight">Pandawa Mebel</p><p className="text-xs font-semibold uppercase tracking-[0.25em] text-accent-600">CMS</p></div>
         </div>
         <h1 className="serif text-2xl font-bold">Masuk Admin</h1>

@@ -11,17 +11,17 @@ export default function Layout() {
   useEffect(() => { window.scrollTo(0, 0); setOpen(false); }, [pathname]);
   // Data terstruktur untuk SEO lokal
   const ld = {
-    "@context": "https://schema.org", "@type": "FurnitureStore", name: s.business_name || "Pandawa Mebel", description: s.tagline,
+    "@context": "https://schema.org", "@type": "FurnitureStore", name: s.business_name || "Pandawa Mebel", description: s.tagline, logo: location.origin + "/logo.png", image: location.origin + "/hero.jpg",
     telephone: s.whatsapp ? "+" + s.whatsapp : undefined, email: s.email, openingHours: s.opening_hours, url: location.origin,
     address: { "@type": "PostalAddress", streetAddress: s.address, addressLocality: "Demak", addressRegion: "Jawa Tengah", addressCountry: "ID" },
   };
   const link = (to: string) => ({ isActive }: { isActive: boolean }) => `rounded px-3 py-2 text-sm font-medium ${isActive ? "text-accent-600" : "text-wood-700 hover:text-accent-600"}`;
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="site-bg flex min-h-screen flex-col">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }} />
-      <header className="sticky top-0 z-40 border-b border-wood-200 bg-wood-50/95 backdrop-blur">
+      <header className="site-header sticky top-0 z-40 backdrop-blur">
         <div className="container-x flex items-center justify-between py-3">
-          <Link to="/" className="font-display text-xl font-bold text-wood-900">Pandawa <span className="text-accent-600">Mebel</span></Link>
+          <Link to="/" aria-label="Pandawa Mebel - Beranda" className="shrink-0"><img src="/logo.png" alt="Pandawa Mebel" width="640" height="189" className="h-10 w-auto md:h-12" /></Link>
           <div className="flex items-center gap-1">
             <nav className="hidden md:flex" aria-label="Utama">{nav.map(([to, l]) => <NavLink key={to} to={to} end={to === "/"} className={link(to)}>{l}</NavLink>)}</nav>
             {/* Tombol akun: masuk ke panel admin (CMS) */}
@@ -34,9 +34,9 @@ export default function Layout() {
         {open && <nav className="container-x flex flex-col pb-3 md:hidden" aria-label="Utama seluler">{nav.map(([to, l]) => <NavLink key={to} to={to} end={to === "/"} className={link(to)}>{l}</NavLink>)}</nav>}
       </header>
       <main className="flex-1"><Outlet /></main>
-      <footer className="mt-16 bg-wood-900 text-wood-100">
+      <footer className="site-footer mt-16 text-wood-100">
         <div className="container-x grid gap-6 py-10 md:grid-cols-3">
-          <div><p className="font-display text-lg font-bold">{s.business_name || "Pandawa Mebel"}</p><p className="mt-2 text-sm text-wood-300">{s.tagline}</p></div>
+          <div><img src="/logo-light.png" alt={s.business_name || "Pandawa Mebel"} width="640" height="189" loading="lazy" className="h-14 w-auto" /><p className="mt-2 text-sm text-wood-300">{s.tagline}</p></div>
           <div className="text-sm"><p className="font-semibold">Alamat</p><p className="mt-2 text-wood-300">{s.address}</p><p className="mt-2 text-wood-300">{s.opening_hours}</p></div>
           <div className="text-sm"><p className="font-semibold">Hubungi kami</p>
             <a className="mt-2 block underline" href={waLink(s)} target="_blank" rel="noopener noreferrer">WhatsApp</a>
