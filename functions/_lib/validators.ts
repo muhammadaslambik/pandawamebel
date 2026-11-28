@@ -4,9 +4,11 @@ import { z } from "zod";
 const clean = (s: string) => s.replace(/<[^>]*>/g, "").trim();
 const text = (max: number) => z.string().max(max).transform(clean);
 
+// URL gambar: https://... atau /api/media/ID (gambar yang disimpan di Neon)
+const imgUrl = z.string().max(500).refine((u) => /^https?:\/\//.test(u) || /^\/api\/media\/\d+$/.test(u), "URL gambar tidak valid");
 const material = z.enum(["HPL", "Aluminium", "Kombinasi"]);
 const image = z.object({
-  url: z.string().url().max(500),
+  url: imgUrl,
   fileId: z.string().max(100).optional().default(""),
   alt: z.string().max(200).optional().default(""),
 });
@@ -56,7 +58,7 @@ export const projectSchema = z.object({
 export const gallerySchema = z.object({
   title: text(120).optional().default(""),
   caption: text(300).optional().default(""),
-  image_url: z.string().url().max(500),
+  image_url: imgUrl,
   file_id: z.string().max(100).optional().default(""),
   sort_order: z.coerce.number().int().default(0),
   published: z.boolean().default(true),
@@ -67,7 +69,7 @@ export const postSchema = z.object({
   slug: z.string().max(200).optional(),
   excerpt: text(300).optional().default(""),
   content: z.string().max(50000).default(""), // markdown; dirender aman di frontend
-  cover_url: z.string().url().max(500).nullable().optional(),
+  cover_url: imgUrl.nullable().optional(),
   cover_file_id: z.string().max(100).nullable().optional(),
   status: z.enum(["draft", "published"]).default("draft"),
 });

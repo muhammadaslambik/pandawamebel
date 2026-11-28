@@ -90,6 +90,17 @@ app.get("/admin/stats", async (c) =>
   ))[0])
 );
 
+// ===== Media: gambar disimpan sementara di Neon (tabel media) =====
+const MIME = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+app.post("/admin/media", async (c) => {
+  const b: any = await body(c);
+  const type = String(b?.type || ""), data = String(b?.data || "");
+  if (!MIME.includes(type) || !/^[A-Za-z0-9+/=]+$/.test(data)) return c.json({ error: "Format gambar tidak didukung" }, 400);
+  if (data.length > 2400000) return c.json({ error: "Gambar terlalu besar (maks sekitar 1,7 MB setelah dikompres)" }, 413);
+  const row = (await getDb(c.env)("INSERT INTO media(mime,data_b64,size) VALUES($1,$2,$3) RETURNING id", [type, data, Math.floor(data.length * 0.75)]))[0];
+  return c.json({ url: `/api/media/${row.id}`, fileId: `media:${row.id}` });
+});
+
 // ===== CRUD generik (konfigurasi per tabel; nama kolom statis, nilai selalu parameter) =====
 type RC = { t: string; s: z.ZodTypeAny; cols: string[]; json?: string[]; slug?: string; q: string[]; order: string };
 const R: Record<string, RC> = {
@@ -153,6 +164,14 @@ app.delete("/admin/:res/:id", async (c) => {
   if (!r) return c.notFound();
   await getDb(c.env)(`DELETE FROM ${r.t} WHERE id=$1`, [c.req.param("id")]);
   return c.json({ ok: true });
+});
+
+// Tampilkan gambar dari Neon (publik, di-cache browser 1 hari)
+app.get("/media/:id{[0-9]+}", async (c) => {
+  const r = (await getDb(c.env)("SELECT mime,data_b64 FROM media WHERE id=$1", [c.req.param("id")]))[0];
+  if (!r) return c.notFound();
+  const bin = Uint8Array.from(atob(r.data_b64), (ch) => ch.charCodeAt(0));
+  return new Response(bin, { headers: { "Content-Type": r.mime, "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox" } });
 });
 
 // ===== API publik (hanya data yang sudah publish) =====

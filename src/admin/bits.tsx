@@ -30,6 +30,18 @@ export function Pager({ page, total, size, onPage }: { page: number; total: numb
 export type Photo = { url: string; fileId?: string; alt?: string };
 
 // Upload drag & drop langsung ke ImageKit (signature dari /api/imagekit-auth)
+// Kecilkan gambar di browser (maks 1400px, JPEG) agar hemat ruang di Neon
+async function shrink(f: File): Promise<{ type: string; data: string }> {
+  const bmp = await createImageBitmap(f);
+  const k = Math.min(1, 1400 / Math.max(bmp.width, bmp.height));
+  const cv = document.createElement("canvas");
+  cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
+  const ctx = cv.getContext("2d")!;
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.drawImage(bmp, 0, 0, cv.width, cv.height);
+  return { type: "image/jpeg", data: cv.toDataURL("image/jpeg", 0.78).split(",")[1] };
+}
+
 export function ImageUploader({ value, onChange, max = 12 }: { value: Photo[]; onChange: (v: Photo[]) => void; max?: number }) {
   const [busy, setBusy] = useState(false);
   const [drag, setDrag] = useState(false);
@@ -39,14 +51,8 @@ export function ImageUploader({ value, onChange, max = 12 }: { value: Photo[]; o
     try {
       for (const f of files) {
         if (list.length >= max) { toast(`Maksimal ${max} gambar`, false); break; }
-        if (!f.type.startsWith("image/") || f.size > 5 * 1024 * 1024) { toast("File harus gambar, maks 5 MB", false); continue; }
-        const a = await api("/api/imagekit-auth");
-        const fd = new FormData();
-        fd.append("file", f); fd.append("fileName", f.name); fd.append("publicKey", a.publicKey);
-        fd.append("signature", a.signature); fd.append("expire", String(a.expire)); fd.append("token", a.token); fd.append("folder", "/pandawamebel");
-        const r = await fetch("https://upload.imagekit.io/api/v1/files/upload", { method: "POST", body: fd });
-        const j = await r.json();
-        if (!r.ok) throw new Error(j.message || "Upload gagal");
+        if (!f.type.startsWith("image/") || f.size > 15 * 1024 * 1024) { toast("File harus gambar, maks 15 MB", false); continue; }
+        const j = await api("/api/admin/media", { method: "POST", body: await shrink(f) });
         list = [...list, { url: j.url, fileId: j.fileId, alt: "" }];
         onChange(list);
       }
@@ -65,7 +71,7 @@ export function ImageUploader({ value, onChange, max = 12 }: { value: Photo[]; o
       <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
         {value.map((p, i) => (
           <div key={p.url} className="rounded-lg border border-wood-200 p-1">
-            <img src={`${p.url}?tr=w-200,h-150,f-auto`} alt="Pratinjau" className="aspect-[4/3] w-full rounded object-cover" />
+            <img src={p.url.startsWith("/") ? p.url : `${p.url}?tr=w-200,h-150,f-auto`} alt="Pratinjau" className="aspect-[4/3] w-full rounded object-cover" />
             <div className="mt-1 flex justify-between text-xs">
               <button type="button" onClick={() => move(i, -1)} aria-label="Geser maju">←</button>
               <button type="button" onClick={() => move(i, 1)} aria-label="Geser mundur">→</button>

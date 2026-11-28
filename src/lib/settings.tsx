@@ -24,7 +24,7 @@ export function useSeo(title: string, desc?: string, image?: string) {
     set("name", "description", desc);
     set("property", "og:title", title);
     set("property", "og:description", desc);
-    set("property", "og:image", image);
+    set("property", "og:image", image && image.startsWith("/") ? location.origin + image : image);
     set("property", "og:type", "website");
   }, [title, desc, image]);
 }

@@ -31,5 +31,5 @@ export function useFetch<T = any>(path: string) {
 }
 
 // Transformasi gambar ImageKit (resize + format otomatis)
-export const img = (u?: string | null, w = 600) => (u ? `${u}${u.includes("?") ? "&" : "?"}tr=w-${w},f-auto,q-80` : "");
+export const img = (u?: string | null, w = 600) => (!u ? "" : u.startsWith("/") ? u : `${u}${u.includes("?") ? "&" : "?"}tr=w-${w},f-auto,q-80`);
 export const rupiah = (n?: number | string | null) => (n ? "Rp " + Number(n).toLocaleString("id-ID") : "Hubungi kami");
