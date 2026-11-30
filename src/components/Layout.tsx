@@ -4,6 +4,19 @@ import { useSettings, waLink } from "../lib/settings";
 
 const nav: [string, string][] = [["/", "Beranda"], ["/tentang", "Tentang"], ["/layanan", "Layanan"], ["/produk", "Produk"], ["/proyek", "Proyek"], ["/galeri", "Galeri"], ["/artikel", "Artikel"], ["/kontak", "Kontak"]];
 
+// Logo: ikon "P" (gambar) + nama usaha dan tagline berupa teks
+function Brand({ light = false, large = false }: { light?: boolean; large?: boolean }) {
+  return (
+    <span className={`brand${light ? " brand-light" : ""}${large ? " brand-lg" : ""}`}>
+      <img src={light ? "/logo-mark-light.png" : "/logo-mark.png"} alt="" width="256" height="256" className="brand-mark" />
+      <span className="brand-text">
+        <span className="brand-name">Pandawa <b>Mebel</b></span>
+        <span className="brand-tag">HPL &amp; ALUMINIUM</span>
+      </span>
+    </span>
+  );
+}
+
 export default function Layout() {
   const s = useSettings();
   const [open, setOpen] = useState(false);
@@ -15,13 +28,13 @@ export default function Layout() {
     telephone: s.whatsapp ? "+" + s.whatsapp : undefined, email: s.email, openingHours: s.opening_hours, url: location.origin,
     address: { "@type": "PostalAddress", streetAddress: s.address, addressLocality: "Demak", addressRegion: "Jawa Tengah", addressCountry: "ID" },
   };
-  const link = (to: string) => ({ isActive }: { isActive: boolean }) => `rounded px-3 py-2 text-sm font-medium ${isActive ? "text-accent-600" : "text-wood-700 hover:text-accent-600"}`;
+  const link = (to: string) => ({ isActive }: { isActive: boolean }) => `rounded px-3 py-2 text-sm font-medium ${isActive ? "font-semibold text-[#8f410f]" : "text-wood-700 hover:text-[#8f410f]"}`;
   return (
     <div className="site-bg flex min-h-screen flex-col">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }} />
       <header className="site-header sticky top-0 z-40 backdrop-blur">
         <div className="container-x flex items-center justify-between py-2">
-          <Link to="/" aria-label="Pandawa Mebel - Beranda" className="shrink-0"><img src="/logo.png" alt="Pandawa Mebel" width="640" height="189" className="h-8 w-auto md:h-9" /></Link>
+          <Link to="/" aria-label="Pandawa Mebel - Beranda" className="shrink-0"><Brand /></Link>
           <div className="flex items-center gap-1">
             <nav className="hidden md:flex" aria-label="Utama">{nav.map(([to, l]) => <NavLink key={to} to={to} end={to === "/"} className={link(to)}>{l}</NavLink>)}</nav>
             {/* Tombol akun: masuk ke panel admin (CMS) */}
@@ -36,7 +49,7 @@ export default function Layout() {
       <main className="flex-1"><Outlet /></main>
       <footer className="site-footer mt-16 text-wood-100">
         <div className="container-x grid gap-6 py-10 md:grid-cols-3">
-          <div><img src="/logo-light.png" alt={s.business_name || "Pandawa Mebel"} width="640" height="189" loading="lazy" className="h-14 w-auto" /><p className="mt-2 text-sm text-wood-300">{s.tagline}</p></div>
+          <div><Brand light large /><p className="mt-2 text-sm text-wood-300">{s.tagline}</p></div>
           <div className="text-sm"><p className="font-semibold">Alamat</p><p className="mt-2 text-wood-300">{s.address}</p><p className="mt-2 text-wood-300">{s.opening_hours}</p></div>
           <div className="text-sm"><p className="font-semibold">Hubungi kami</p>
             <a className="mt-2 block underline" href={waLink(s)} target="_blank" rel="noopener noreferrer">WhatsApp</a>

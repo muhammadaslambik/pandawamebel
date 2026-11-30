@@ -55,9 +55,21 @@
 
 /* ===== Tema situs publik: gradasi hangat yang elegan ===== */
 .site-bg { background: radial-gradient(1100px 520px at 8% -8%, rgba(255,244,226,.95), transparent 62%), radial-gradient(900px 480px at 100% 4%, rgba(246,222,190,.65), transparent 58%), linear-gradient(180deg,#fbf7f0 0%,#f5ebdc 52%,#efe1cc 100%); }
-.site-header { background: linear-gradient(180deg, rgba(241,229,209,.97), rgba(235,220,196,.95)); border-bottom:1px solid #dcc8a8; box-shadow:0 2px 14px rgba(90,68,48,.08); }
+.site-header { background: linear-gradient(180deg, rgba(232,216,190,.97), rgba(222,203,172,.96)); border-bottom:1px solid #c9b08a; box-shadow:0 2px 16px rgba(90,68,48,.12); }
 .site-footer { background: linear-gradient(180deg,#33261b 0%,#241a12 100%); }
 .site-band { background: linear-gradient(180deg, rgba(236,220,196,.55), rgba(226,205,174,.55)); border-block:1px solid rgba(207,176,138,.35); }
 .site-bg .card { background: linear-gradient(180deg,#ffffff,#fcf6ec); border-color:#eadcc6; box-shadow:0 1px 2px rgba(90,68,48,.05), 0 8px 24px -12px rgba(90,68,48,.18); }
 .site-bg .btn-primary { background: linear-gradient(135deg,#e98a47,#c25a1b); box-shadow:0 6px 16px -6px rgba(194,90,27,.6); }
 .site-bg .btn-primary:hover { filter:brightness(1.07); }
+
+/* ===== Logo: ikon P (gambar) + teks (HTML), sudah dikalibrasi agar rata & presisi ===== */
+.brand { display:inline-flex; align-items:center; gap:.55em; font-size:14px; line-height:1; }
+@media (min-width:768px) { .brand { font-size:15px; } }
+.brand-lg { font-size:19px; }
+.brand-mark { display:block; width:2em; height:2em; flex:none; }
+.brand-text { display:flex; flex-direction:column; position:relative; top:.078em; }
+.brand-name { font-family:Anton, Impact, "Arial Narrow", sans-serif; font-weight:400; font-size:1.28em; line-height:1; letter-spacing:.012em; color:#17120d; white-space:nowrap; }
+.brand-name b { font-weight:400; color:#d9722f; }
+.brand-tag { font-family:Montserrat, "Helvetica Neue", Arial, sans-serif; font-weight:500; font-size:.56em; line-height:1; letter-spacing:.373em; margin-top:-.047em; color:#2b2118; white-space:nowrap; }
+.brand-light .brand-name { color:#f6efe6; }
+.brand-light .brand-tag { color:#d8c9b3; }
