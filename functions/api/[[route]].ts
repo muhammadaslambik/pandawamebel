@@ -8,8 +8,9 @@ import { hashPassword, verifyPassword, signToken, verifyToken } from "../_lib/au
 import { slugify } from "../_lib/slug";
 import { allow } from "../_lib/ratelimit";
 import * as V from "../_lib/validators";
+import * as AD from "../_lib/admins";
 
-type A = { Bindings: Env; Variables: { user: { sub: string; email: string } } };
+type A = { Bindings: Env; Variables: { user: { sub: string; email: string; name: string; phone: string } } };
 const app = new Hono<A>().basePath("/api");
 const ip = (c: any) => c.req.header("CF-Connecting-IP") || "local";
 const bad = (c: any, e: z.ZodError) => c.json({ error: e.issues.map((i) => i.message).join(", ") }, 422);
@@ -26,11 +27,13 @@ app.use("*", async (c, next) => {
 
 // Middleware JWT untuk semua endpoint admin
 const guard = async (c: any, next: any) => {
-  try {
-    c.set("user", await verifyToken(getCookie(c, "pm_token") || "", c.env.JWT_SECRET));
-  } catch {
-    return c.json({ error: "Silakan login" }, 401);
-  }
+  let payload: any;
+  try { payload = await verifyToken(getCookie(c, "pm_token") || "", c.env.JWT_SECRET); }
+  catch { return c.json({ error: "Silakan login" }, 401); }
+  // Pastikan akun masih ada: admin yang dihapus langsung kehilangan akses
+  const u = (await getDb(c.env)("SELECT id,name,email,phone FROM admin_users WHERE id=$1", [payload.sub]))[0];
+  if (!u) return c.json({ error: "Silakan login" }, 401);
+  c.set("user", { sub: String(u.id), email: u.email || "", name: u.name || "", phone: u.phone || "" });
   await next();
 };
 ["/auth/me", "/auth/password", "/imagekit-auth", "/admin/*"].forEach((p) => app.use(p, guard));
@@ -39,16 +42,20 @@ const guard = async (c: any, next: any) => {
 app.post("/auth/login", async (c) => {
   const db = getDb(c.env);
   if (!(await allow(db, `login:${ip(c)}`, 5, 900))) return c.json({ error: "Terlalu banyak percobaan. Coba lagi 15 menit lagi." }, 429);
-  const p = V.loginSchema.safeParse(await body(c));
+  const p = AD.loginSchema.safeParse(await body(c));
   if (!p.success) return bad(c, p.error);
-  const u = (await db("SELECT * FROM admin_users WHERE email=$1", [p.data.email.toLowerCase()]))[0];
-  if (!u || !(await verifyPassword(p.data.password, u.password_hash))) return c.json({ error: "Email atau password salah" }, 401);
-  const t = await signToken({ sub: String(u.id), email: u.email }, c.env.JWT_SECRET);
+  const id = p.data.login.trim();
+  const byEmail = id.includes("@");
+  const key = byEmail ? id.toLowerCase() : AD.normalizePhone(id);
+  if (!(await allow(db, `loginid:${key}`, 10, 900))) return c.json({ error: "Terlalu banyak percobaan. Coba lagi 15 menit lagi." }, 429);
+  const u = (await db(byEmail ? "SELECT * FROM admin_users WHERE email=$1" : "SELECT * FROM admin_users WHERE phone=$1", [key]))[0];
+  if (!u || !(await verifyPassword(p.data.password, u.password_hash))) return c.json({ error: "Email/nomor HP atau password salah" }, 401);
+  const t = await signToken({ sub: String(u.id), email: u.email || "" }, c.env.JWT_SECRET);
   setCookie(c, "pm_token", t, { httpOnly: true, secure: new URL(c.req.url).protocol === "https:", sameSite: "Strict", path: "/", maxAge: 604800 });
-  return c.json({ email: u.email });
+  return c.json({ id: u.id, name: u.name || "", email: u.email || "", phone: u.phone || "" });
 });
 app.post("/auth/logout", (c) => { deleteCookie(c, "pm_token", { path: "/" }); return c.json({ ok: true }); });
-app.get("/auth/me", (c) => c.json({ email: c.get("user").email }));
+app.get("/auth/me", (c) => { const u = c.get("user"); return c.json({ id: Number(u.sub), name: u.name, email: u.email, phone: u.phone }); });
 app.put("/auth/password", async (c) => {
   const p = V.changePasswordSchema.safeParse(await body(c));
   if (!p.success) return bad(c, p.error);
@@ -99,6 +106,46 @@ app.post("/admin/media", async (c) => {
   if (data.length > 2400000) return c.json({ error: "Gambar terlalu besar (maks sekitar 1,7 MB setelah dikompres)" }, 413);
   const row = (await getDb(c.env)("INSERT INTO media(mime,data_b64,size) VALUES($1,$2,$3) RETURNING id", [type, data, Math.floor(data.length * 0.75)]))[0];
   return c.json({ url: `/api/media/${row.id}`, fileId: `media:${row.id}` });
+});
+
+// ===== Kelola admin (didaftarkan SEBELUM rute generik) =====
+const ADMIN_COLS = "id,name,email,phone,created_at";
+app.get("/admin/admins", async (c) => c.json(await getDb(c.env)(`SELECT ${ADMIN_COLS} FROM admin_users ORDER BY id`)));
+app.post("/admin/admins", async (c) => {
+  const p = AD.adminSchema.safeParse(await body(c));
+  if (!p.success) return bad(c, p.error);
+  const d = p.data;
+  if (d.password.length < 8) return c.json({ error: "Password minimal 8 karakter" }, 422);
+  try {
+    const row = (await getDb(c.env)(`INSERT INTO admin_users(name,email,phone,password_hash) VALUES($1,$2,$3,$4) RETURNING ${ADMIN_COLS}`, [d.name || null, d.email || null, d.phone || null, await hashPassword(d.password)]))[0];
+    return c.json(row);
+  } catch (e: any) {
+    return c.json({ error: String(e.message).includes("unique") ? "Email atau nomor HP sudah dipakai admin lain" : "Gagal menyimpan" }, 409);
+  }
+});
+app.put("/admin/admins/:id", async (c) => {
+  const p = AD.adminSchema.safeParse(await body(c));
+  if (!p.success) return bad(c, p.error);
+  const d = p.data;
+  if (d.password && d.password.length < 8) return c.json({ error: "Password minimal 8 karakter" }, 422);
+  const sets = ["name=$1", "email=$2", "phone=$3"];
+  const vals: any[] = [d.name || null, d.email || null, d.phone || null];
+  if (d.password) { vals.push(await hashPassword(d.password)); sets.push(`password_hash=$${vals.length}`); }
+  vals.push(c.req.param("id"));
+  try {
+    const row = (await getDb(c.env)(`UPDATE admin_users SET ${sets.join(",")} WHERE id=$${vals.length} RETURNING ${ADMIN_COLS}`, vals))[0];
+    return row ? c.json(row) : c.json({ error: "Admin tidak ditemukan" }, 404);
+  } catch (e: any) {
+    return c.json({ error: String(e.message).includes("unique") ? "Email atau nomor HP sudah dipakai admin lain" : "Gagal menyimpan" }, 409);
+  }
+});
+app.delete("/admin/admins/:id", async (c) => {
+  const id = c.req.param("id");
+  if (id === c.get("user").sub) return c.json({ error: "Tidak bisa menghapus akun yang sedang dipakai" }, 400);
+  const db = getDb(c.env);
+  if ((await db("SELECT COUNT(*)::int n FROM admin_users"))[0].n <= 1) return c.json({ error: "Minimal harus ada satu admin" }, 400);
+  await db("DELETE FROM admin_users WHERE id=$1", [id]);
+  return c.json({ ok: true });
 });
 
 // ===== CRUD generik (konfigurasi per tabel; nama kolom statis, nilai selalu parameter) =====

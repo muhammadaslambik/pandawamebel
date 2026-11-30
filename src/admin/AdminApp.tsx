@@ -4,13 +4,13 @@ import { api } from "../lib/api";
 import { Toaster } from "./bits";
 import { Icon } from "./icons";
 import Resource from "./Resource";
-import { Dashboard, Inbox, Login, PasswordPage, SettingsPage } from "./pages";
+import { AdminsPage, Dashboard, Inbox, Login, PasswordPage, SettingsPage } from "./pages";
 
 type Item = [string, string, string]; // [path, label, ikon]
 const groups: { label: string; items: Item[] }[] = [
   { label: "Konten", items: [["", "Dashboard", "dashboard"], ["produk", "Produk", "box"], ["kategori", "Kategori", "tag"], ["proyek", "Proyek", "briefcase"], ["galeri", "Galeri", "image"], ["artikel", "Artikel", "file"], ["testimoni", "Testimoni", "quote"]] },
   { label: "Pesan", items: [["pesan", "Kotak Masuk", "inbox"]] },
-  { label: "Akun", items: [["pengaturan", "Pengaturan Situs", "settings"], ["password", "Ganti Password", "key"]] },
+  { label: "Akun", items: [["pengaturan", "Pengaturan Situs", "settings"], ["pengguna", "Kelola Admin", "users"], ["password", "Ganti Password", "key"]] },
 ];
 const res: [string, string][] = [["produk", "products"], ["kategori", "categories"], ["proyek", "projects"], ["galeri", "gallery"], ["artikel", "posts"], ["testimoni", "testimonials"]];
 
@@ -73,8 +73,8 @@ export default function AdminApp() {
           ))}
         </nav>
         <div className="m-3 flex items-center gap-3 rounded-2xl p-3" style={{ background: "#241a11" }}>
-          <span className="adm-avatar shrink-0">{(user.email || "A")[0].toUpperCase()}</span>
-          <div className="min-w-0 flex-1"><p className="text-sm font-semibold text-white">Admin</p><p className="truncate text-xs" style={{ color: "#a8957d" }}>{user.email}</p></div>
+          <span className="adm-avatar shrink-0">{(user.name || user.email || user.phone || "A")[0].toUpperCase()}</span>
+          <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-white">{user.name || "Admin"}</p><p className="truncate text-xs" style={{ color: "#a8957d" }}>{user.email || user.phone}</p></div>
           <button onClick={logout} className="adm-icon" style={{ color: "#cdbca2" }} aria-label="Keluar" title="Keluar"><Icon n="logout" size={18} /></button>
         </div>
       </aside>
@@ -92,7 +92,7 @@ export default function AdminApp() {
               <Icon n="bell" />{unread > 0 && <span className="adm-dot absolute -right-0.5 -top-0.5">{unread}</span>}
             </Link>
             <a href="/" className="btn-ghost ml-1 inline-flex whitespace-nowrap !rounded-full !px-3 !py-1.5 text-xs sm:!px-4 sm:text-sm">Lihat Situs <Icon n="external" size={14} className="ml-1" /></a>
-            <Link to="/admin/password" className="adm-avatar ml-1" aria-label="Akun saya" title="Akun saya">{(user.email || "A")[0].toUpperCase()}</Link>
+            <Link to="/admin/password" className="adm-avatar ml-1" aria-label="Akun saya" title="Akun saya">{(user.name || user.email || user.phone || "A")[0].toUpperCase()}</Link>
           </div>
         </header>
         <main className="min-w-0 p-4 md:p-8">
@@ -101,6 +101,7 @@ export default function AdminApp() {
             {res.map(([p, n]) => <Route key={p} path={p} element={<Resource key={n} name={n} />} />)}
             <Route path="pesan" element={<Inbox />} />
             <Route path="pengaturan" element={<SettingsPage />} />
+            <Route path="pengguna" element={<AdminsPage />} />
             <Route path="password" element={<PasswordPage />} />
           </Routes>
         </main>

@@ -5,7 +5,7 @@ import { Icon } from "./icons";
 import { ImageUploader, Pager, toast } from "./bits";
 
 export function Login({ onDone }: { onDone: (u: any) => void }) {
-  const [f, setF] = useState({ email: "", password: "" });
+  const [f, setF] = useState({ login: "", password: "" });
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
   async function submit(e: FormEvent) {
     e.preventDefault(); setBusy(true); setErr("");
@@ -20,7 +20,7 @@ export function Login({ onDone }: { onDone: (u: any) => void }) {
           <div><p className="serif text-xl font-bold leading-tight">Pandawa Mebel</p><p className="text-xs font-semibold uppercase tracking-[0.25em] text-accent-600">CMS</p></div>
         </div>
         <h1 className="serif text-2xl font-bold">Masuk Admin</h1>
-        <label className="block text-sm">Email<input type="email" required className="input mt-1" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></label>
+        <label className="block text-sm">Email atau nomor HP<input type="text" required autoComplete="username" placeholder="nama@email.com atau 08xxxxxxxxxx" className="input mt-1" value={f.login} onChange={(e) => setF({ ...f, login: e.target.value })} /></label>
         <label className="block text-sm">Password<input type="password" required className="input mt-1" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></label>
         {err && <p role="alert" className="text-sm text-red-700">{err}</p>}
         <button className="btn-primary w-full" disabled={busy}>{busy ? "Memeriksa…" : "Masuk"}</button>
@@ -165,5 +165,78 @@ export function PasswordPage() {
       <label className="block text-sm">Password baru (min. 8 karakter)<input type="password" required minLength={8} className="input mt-1" value={f.newPassword} onChange={(e) => setF({ ...f, newPassword: e.target.value })} /></label>
       <button className="btn-primary" disabled={busy}>Simpan password</button>
     </form>
+  );
+}
+
+// ===== Kelola admin: tambah/ubah/hapus admin, masuk dengan email atau nomor HP =====
+type AdminRow = { id: number; name: string | null; email: string | null; phone: string | null };
+const showPhone = (p?: string | null) => (p ? (p.startsWith("62") ? "0" + p.slice(2) : p) : "");
+
+function AdminForm({ initial, onClose, onSaved }: { initial: AdminRow | null; onClose: () => void; onSaved: () => void }) {
+  const [v, setV] = useState({ name: initial?.name || "", phone: showPhone(initial?.phone), email: initial?.email || "", password: "" });
+  const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
+  async function submit(e: FormEvent) {
+    e.preventDefault(); setBusy(true); setErr("");
+    try { await api(`/api/admin/admins${initial ? "/" + initial.id : ""}`, { method: initial ? "PUT" : "POST", body: v }); toast("Berhasil disimpan"); onSaved(); }
+    catch (x: any) { setErr(x.message); toast(x.message, false); }
+    setBusy(false);
+  }
+  return (
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 overflow-y-auto bg-black/50 p-4">
+      <form onSubmit={submit} className="mx-auto max-w-md space-y-4 rounded-xl bg-white p-5">
+        <h2 className="serif text-xl font-bold">{initial ? "Ubah" : "Tambah"} Admin</h2>
+        <label className="block text-sm font-medium">Nama<input className="input mt-1 font-normal" value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} /></label>
+        <label className="block text-sm font-medium">Nomor HP<input type="tel" inputMode="tel" placeholder="08xxxxxxxxxx" className="input mt-1 font-normal" value={v.phone} onChange={(e) => setV({ ...v, phone: e.target.value })} /></label>
+        <label className="block text-sm font-medium">Email<input type="email" placeholder="nama@email.com" className="input mt-1 font-normal" value={v.email} onChange={(e) => setV({ ...v, email: e.target.value })} /></label>
+        <p className="text-xs text-wood-500">Isi salah satu atau keduanya. Admin bisa masuk dengan nomor HP atau email.</p>
+        <label className="block text-sm font-medium">{initial ? "Password baru (kosongkan jika tidak diganti)" : "Password (minimal 8 karakter)"}
+          <input type="password" autoComplete="new-password" required={!initial} minLength={initial ? undefined : 8} className="input mt-1 font-normal" value={v.password} onChange={(e) => setV({ ...v, password: e.target.value })} /></label>
+        {err && <p role="alert" className="text-sm text-red-700">{err}</p>}
+        <div className="flex justify-end gap-2"><button type="button" className="btn-ghost" onClick={onClose}>Batal</button><button className="btn-primary" disabled={busy}>{busy ? "Menyimpan…" : "Simpan"}</button></div>
+      </form>
+    </div>
+  );
+}
+
+export function AdminsPage() {
+  const me = useFetch<any>("/api/auth/me");
+  const [rows, setRows] = useState<AdminRow[]>([]);
+  const [loading, setLoading] = useState(true); const [err, setErr] = useState("");
+  const [edit, setEdit] = useState<AdminRow | "new" | null>(null);
+  const load = () => api("/api/admin/admins").then((d) => { setRows(d); setErr(""); }).catch((e) => setErr(e.message)).finally(() => setLoading(false));
+  useEffect(() => { load(); }, []);
+  async function del(a: AdminRow) {
+    if (!confirm(`Hapus admin "${a.name || a.email || showPhone(a.phone)}"? Akun ini tidak bisa masuk lagi.`)) return;
+    try { await api(`/api/admin/admins/${a.id}`, { method: "DELETE" }); toast("Admin dihapus"); load(); } catch (e: any) { toast(e.message, false); }
+  }
+  return (
+    <div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="h1">Kelola Admin</h1>
+        <button className="btn-primary" onClick={() => setEdit("new")}><Icon n="plus" size={16} className="mr-1.5" />Tambah Admin</button>
+      </div>
+      <p className="mt-2 text-sm text-wood-500">Admin masuk dengan email atau nomor HP beserta password. Semua admin punya akses yang sama.</p>
+      {err && <p role="alert" className="mt-4 text-red-700">{err}</p>}
+      <div className="mt-4 overflow-x-auto rounded-xl border border-wood-200 bg-white">
+        <table className="w-full text-left text-sm">
+          <thead className="bg-wood-100"><tr><th className="p-3">Nama</th><th className="p-3">Nomor HP</th><th className="p-3">Email</th><th className="p-3">Aksi</th></tr></thead>
+          <tbody>
+            {loading && <tr><td className="p-4" colSpan={4}>Memuat…</td></tr>}
+            {rows.map((a) => (
+              <tr key={a.id} className="border-t border-wood-200">
+                <td className="p-3">{a.name || "-"} {me.data?.id === a.id && <span className="adm-badge adm-ok ml-1">Anda</span>}</td>
+                <td className="p-3">{showPhone(a.phone) || "-"}</td>
+                <td className="p-3">{a.email || "-"}</td>
+                <td className="space-x-2 whitespace-nowrap p-3">
+                  <button className="text-accent-600 underline" onClick={() => setEdit(a)}>Ubah</button>
+                  {me.data?.id !== a.id && <button className="text-red-700 underline" onClick={() => del(a)}>Hapus</button>}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {edit && <AdminForm initial={edit === "new" ? null : edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); load(); }} />}
+    </div>
   );
 }
