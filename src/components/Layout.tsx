@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { ReactNode, useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useSettings, waLink } from "../lib/settings";
 
@@ -14,6 +14,50 @@ function Brand({ light = false, large = false }: { light?: boolean; large?: bool
         <span className="brand-tag">HPL &amp; ALUMINIUM</span>
       </span>
     </span>
+  );
+}
+
+// ===== Ikon sosial (SVG inline, tanpa sumber eksternal sehingga aman dengan CSP) =====
+const stroke = (c: ReactNode) => (
+  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{c}</svg>
+);
+const solid = (d: string) => (
+  <svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true"><path d={d} /></svg>
+);
+
+const ICONS: Record<string, ReactNode> = {
+  whatsapp: stroke(<><path d="M3 21l1.65-4.9A9 9 0 1 1 8 19.4L3 21z" /><path d="M9 8c0 3.5 3.5 7 7 7l1-1.6-2.1-1.2-1 .8c-1-.4-2-1.4-2.4-2.4l.8-1L10.2 7 9 8z" /></>),
+  instagram: stroke(<><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" /></>),
+  facebook: stroke(<path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z" />),
+  tiktok: solid("M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"),
+  twitter: solid("M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"),
+  youtube: stroke(<><path d="M22.54 6.42a2.78 2.78 0 0 0-1.94-2C18.88 4 12 4 12 4s-6.88 0-8.6.46a2.78 2.78 0 0 0-1.94 2A29 29 0 0 0 1 11.75a29 29 0 0 0 .46 5.33A2.78 2.78 0 0 0 3.4 19c1.72.46 8.6.46 8.6.46s6.88 0 8.6-.46a2.78 2.78 0 0 0 1.94-2 29 29 0 0 0 .46-5.25 29 29 0 0 0-.46-5.33z" /><path d="M9.75 15.02l5.75-3.27-5.75-3.27v6.54z" /></>),
+  email: stroke(<><path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" /><path d="M22 6l-10 7L2 6" /></>),
+};
+const LABELS: Record<string, string> = { whatsapp: "WhatsApp", instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok", twitter: "X", youtube: "YouTube", email: "Email" };
+
+// Pastikan link sosial punya https:// (kalau admin hanya mengetik "instagram.com/akun")
+const ext = (u: string) => (/^https?:\/\//i.test(u) ? u : "https://" + u.replace(/^\/+/, ""));
+
+function Socials({ s }: { s: Record<string, string> }) {
+  const items: [string, string][] = [["whatsapp", waLink(s as any)]];
+  if (s.email) items.push(["email", `mailto:${s.email}`]);
+  for (const k of ["instagram", "facebook", "tiktok", "twitter", "youtube"]) if (s[k]) items.push([k, ext(s[k])]);
+  return (
+    <div className="mt-3 flex flex-wrap gap-2">
+      {items.map(([k, href]) => (
+        <a
+          key={k}
+          href={href}
+          {...(k === "email" ? {} : { target: "_blank", rel: "noopener noreferrer" })}
+          aria-label={LABELS[k]}
+          className="group relative inline-flex h-10 w-10 items-center justify-center rounded-full border border-wood-700 bg-white/5 text-wood-100 transition hover:border-transparent hover:bg-accent-500 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500"
+        >
+          {ICONS[k]}
+          <span role="tooltip" className="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-black px-2 py-1 text-xs font-medium text-white opacity-0 shadow transition group-hover:opacity-100 group-focus-visible:opacity-100">{LABELS[k]}</span>
+        </a>
+      ))}
+    </div>
   );
 }
 
@@ -52,9 +96,7 @@ export default function Layout() {
           <div><Brand light large /><p className="mt-2 text-sm text-wood-300">{s.tagline}</p></div>
           <div className="text-sm"><p className="font-semibold">Alamat</p><p className="mt-2 text-wood-300">{s.address}</p><p className="mt-2 text-wood-300">{s.opening_hours}</p></div>
           <div className="text-sm"><p className="font-semibold">Hubungi kami</p>
-            <a className="mt-2 block underline" href={waLink(s)} target="_blank" rel="noopener noreferrer">WhatsApp</a>
-            {s.email && <a className="block underline" href={`mailto:${s.email}`}>{s.email}</a>}
-            {["instagram", "facebook", "tiktok"].map((k) => s[k] && <a key={k} className="block capitalize underline" href={s[k]} target="_blank" rel="noopener noreferrer">{k}</a>)}
+            <Socials s={s as any} />
           </div>
         </div>
         <p className="border-t border-wood-700 py-4 text-center text-xs text-wood-300">© {new Date().getFullYear()} {s.business_name || "Pandawa Mebel"}</p>

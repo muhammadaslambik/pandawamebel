@@ -122,7 +122,7 @@ export function Inbox() {
 const SET: [string, string, boolean?][] = [
   ["business_name", "Nama usaha"], ["tagline", "Tagline"], ["hero_title", "Judul hero"], ["hero_subtitle", "Subjudul hero", true],
   ["whatsapp", "Nomor WhatsApp (format 628xxxxxxxxxx)"], ["email", "Email"], ["address", "Alamat", true], ["opening_hours", "Jam operasional"],
-  ["instagram", "Link Instagram"], ["facebook", "Link Facebook"], ["tiktok", "Link TikTok"],
+  ["instagram", "Link Instagram"], ["facebook", "Link Facebook"], ["tiktok", "Link TikTok"], ["twitter", "Link X (Twitter)"], ["youtube", "Link YouTube"],
   ["maps_embed", "URL embed Google Maps (https://www.google.com/maps/embed?...)"], ["seo_title", "SEO: judul default"], ["seo_description", "SEO: deskripsi default", true],
 ];
 export function SettingsPage() {

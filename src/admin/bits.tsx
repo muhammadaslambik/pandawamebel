@@ -29,7 +29,6 @@ export function Pager({ page, total, size, onPage }: { page: number; total: numb
 
 export type Photo = { url: string; fileId?: string; alt?: string };
 
-// Upload drag & drop langsung ke ImageKit (signature dari /api/imagekit-auth)
 // Kecilkan gambar di browser (maks 1400px, JPEG) agar hemat ruang di Neon
 async function shrink(f: File): Promise<{ type: string; data: string }> {
   const bmp = await createImageBitmap(f);
@@ -42,19 +41,21 @@ async function shrink(f: File): Promise<{ type: string; data: string }> {
   return { type: "image/jpeg", data: cv.toDataURL("image/jpeg", 0.78).split(",")[1] };
 }
 
-export function ImageUploader({ value, onChange, max = 12 }: { value: Photo[]; onChange: (v: Photo[]) => void; max?: number }) {
+// Jumlah gambar TIDAK dibatasi. Satu-satunya pengecualian: max={1} (mis. gambar hero) berarti
+// satu gambar saja; unggahan baru menggantikan yang lama. Nilai max lain diabaikan.
+export function ImageUploader({ value, onChange, max }: { value: Photo[]; onChange: (v: Photo[]) => void; max?: number }) {
+  const single = max === 1;
   const [busy, setBusy] = useState(false);
   const [drag, setDrag] = useState(false);
   async function upload(files: File[]) {
     setBusy(true);
-    let list = [...value];
+    let list = single ? [] : [...value];
     try {
-      for (const f of files) {
-        if (list.length >= max) { toast(`Maksimal ${max} gambar`, false); break; }
+      for (const f of single ? files.slice(0, 1) : files) {
         if (!f.type.startsWith("image/") || f.size > 15 * 1024 * 1024) { toast("File harus gambar, maks 15 MB", false); continue; }
         const j = await api("/api/admin/media", { method: "POST", body: await shrink(f) });
         list = [...list, { url: j.url, fileId: j.fileId, alt: "" }];
-        onChange(list);
+        onChange(list); // simpan per gambar, jadi yang sudah terunggah tidak hilang kalau ada yang gagal
       }
     } catch (e: any) { toast(e.message, false); }
     setBusy(false);
@@ -66,8 +67,9 @@ export function ImageUploader({ value, onChange, max = 12 }: { value: Photo[]; o
         onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
         onDrop={(e) => { e.preventDefault(); setDrag(false); upload(Array.from(e.dataTransfer.files)); }}
         className={`rounded-lg border-2 border-dashed p-4 text-center text-sm ${drag ? "border-accent-500 bg-accent-400/10" : "border-wood-300"}`}>
-        {busy ? "Mengunggah…" : <>Tarik gambar ke sini atau <label className="cursor-pointer text-accent-600 underline">pilih file<input type="file" accept="image/*" multiple hidden onChange={(e) => e.target.files && upload(Array.from(e.target.files))} /></label></>}
+        {busy ? "Mengunggah…" : <>Tarik gambar ke sini atau <label className="cursor-pointer text-accent-600 underline">pilih file<input type="file" accept="image/*" multiple={!single} hidden onChange={(e) => { if (e.target.files) upload(Array.from(e.target.files)); e.target.value = ""; }} /></label></>}
       </div>
+      {!single && value.length > 0 && <p className="mt-2 text-xs text-wood-500">{value.length} gambar (tanpa batas jumlah)</p>}
       <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
         {value.map((p, i) => (
           <div key={p.url} className="rounded-lg border border-wood-200 p-1">

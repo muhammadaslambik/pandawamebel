@@ -40,7 +40,7 @@ export const productSchema = z.object({
   price: z.coerce.number().min(0).nullable().optional(),
   featured: z.boolean().default(false),
   published: z.boolean().default(true),
-  images: z.array(image).max(12).default([]),
+  images: z.array(image).default([]),
 });
 
 export const projectSchema = z.object({
@@ -51,7 +51,7 @@ export const projectSchema = z.object({
   year: z.coerce.number().int().min(1990).max(2100).nullable().optional(),
   material,
   description: text(5000).optional().default(""),
-  images: z.array(image).max(20).default([]),
+  images: z.array(image).default([]),
   published: z.boolean().default(true),
 });
 
@@ -59,7 +59,7 @@ export const gallerySchema = z.object({
   title: text(120).optional().default(""),
   caption: text(300).optional().default(""),
   image_url: imgUrl.optional(), // diisi server dari foto pertama
-  images: z.array(image).min(1, "Minimal 1 foto").max(20).default([]),
+  images: z.array(image).min(1, "Minimal 1 foto").default([]),
   file_id: z.string().max(100).optional().default(""),
   sort_order: z.coerce.number().int().default(0),
   published: z.boolean().default(true),
@@ -99,7 +99,7 @@ export const messageStatusSchema = z.object({
 // Kunci pengaturan yang boleh diubah dari admin
 export const SETTING_KEYS = [
   "business_name","tagline","hero_title","hero_subtitle","whatsapp","email","address",
-  "instagram","facebook","tiktok","opening_hours","maps_embed","seo_title","seo_description","hero_image",
+  "instagram","facebook","tiktok","twitter","youtube","opening_hours","maps_embed","seo_title","seo_description","hero_image",
 ] as const;
 
 export const settingsSchema = z.object(
