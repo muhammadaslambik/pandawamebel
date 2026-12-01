@@ -1,8 +1,9 @@
 import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { img, rupiah } from "../lib/api";
+import { isImg, parseEmbed, type MediaItem } from "../lib/embed";
 
-export type Photo = { url: string; alt?: string };
+export type Photo = MediaItem;
 
 // Gambar lazy-load dengan transformasi ImageKit
 export function Img({ src, alt = "", w = 600, className = "" }: { src?: string | null; alt?: string; w?: number; className?: string }) {
@@ -20,11 +21,89 @@ export function State({ loading, error, empty, children }: { loading: boolean; e
 
 const noBar = "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
 
+// ===== Pemutar video (file atau embed) =====
+const SANDBOX = "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-presentation allow-forms";
+
+function Placeholder({ p }: { p: Photo }) {
+  const e = p.kind === "embed" ? parseEmbed(p.url) : null;
+  return (
+    <div className="relative flex h-full w-full items-center justify-center bg-black">
+      {e?.thumb && <img src={e.thumb} alt="" className="absolute inset-0 h-full w-full object-cover opacity-70" />}
+      <span className="relative rounded-full bg-white/90 px-4 py-2 text-sm font-semibold text-black">▶ {e?.provider || "Video"}</span>
+    </div>
+  );
+}
+
+// Mengisi penuh elemen induk. Embed (iframe) hanya dimuat saat slide aktif, jadi:
+// tidak berat saat halaman dibuka, dan video berhenti sendiri saat digeser.
+function Player({ p, active }: { p: Photo; active: boolean }) {
+  if (p.kind === "video") return <video src={p.url} controls playsInline preload="metadata" className="h-full w-full bg-black object-contain" />;
+  const e = p.kind === "embed" ? parseEmbed(p.url) : null;
+  if (!e) return <div className="flex h-full w-full items-center justify-center bg-black text-sm text-white/70">Video tidak tersedia</div>;
+  if (!active) return <Placeholder p={p} />;
+  return (
+    <div className="flex h-full w-full items-center justify-center bg-black">
+      <iframe
+        src={e.src}
+        title={`Video ${e.provider}`}
+        loading="lazy"
+        sandbox={SANDBOX}
+        allow="autoplay; encrypted-media; picture-in-picture; fullscreen; clipboard-write"
+        allowFullScreen
+        referrerPolicy="strict-origin-when-cross-origin"
+        style={e.vertical ? { aspectRatio: e.ratio } : undefined}
+        className={e.vertical ? "h-full max-w-full border-0" : "h-full w-full border-0"}
+      />
+    </div>
+  );
+}
+
+// Latar hero: gambar, lalu (opsional) video file atau YouTube di atasnya. Berhenti jika pengguna memilih "kurangi gerakan".
+export function HeroBg({ src, video }: { src: string; video?: string }) {
+  const [still, setStill] = useState(false);
+  useEffect(() => { setStill(!!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches); }, []);
+  const file = /^\/api\/media\/\d+$/.test(video || "");
+  const yt = !file && video ? parseEmbed(video, { autoplay: true }) : null;
+  return (
+    <>
+      <img src={src} alt="" className="absolute inset-0 h-full w-full object-cover" />
+      {!still && file && <video src={video} poster={src} autoPlay muted loop playsInline preload="metadata" className="absolute inset-0 h-full w-full object-cover" />}
+      {!still && yt && (
+        <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
+          <iframe
+            src={yt.src}
+            title="Video latar"
+            tabIndex={-1}
+            sandbox={SANDBOX}
+            allow="autoplay; encrypted-media"
+            referrerPolicy="strict-origin-when-cross-origin"
+            className="absolute left-1/2 top-1/2 h-[max(56.25vw,100vh)] w-[max(100vw,177.78vh)] -translate-x-1/2 -translate-y-1/2 border-0"
+          />
+        </div>
+      )}
+    </>
+  );
+}
+
+// Sampul kartu: gambar pertama; kalau hanya ada video, pakai pratinjau YouTube atau kotak gelap bertanda putar
+export function Cover({ images, alt = "", className = "" }: { images?: Photo[]; alt?: string; className?: string }) {
+  const list = images || [];
+  const first = list.find((p) => isImg(p) && p.url);
+  if (first) return <Img src={first.url} alt={alt} className={className} />;
+  const vid = list[0];
+  const e = vid?.kind === "embed" ? parseEmbed(vid.url) : null;
+  if (e?.thumb) return <img src={e.thumb} alt={alt} loading="lazy" decoding="async" className={className} />;
+  return <div className={`flex items-center justify-center bg-wood-900 text-white/80 ${className}`} aria-hidden>{vid ? "▶ Video" : ""}</div>;
+}
+
 // ===== Carousel tanpa ujung =====
-// Trik: strip berisi [foto terakhir, foto 1..N, foto pertama]. Saat berhenti di salinan
+// Trik: strip berisi [salinan foto terakhir, foto 1..N, salinan foto pertama]. Saat berhenti di salinan
 // (di ujung), posisi dilompatkan diam-diam ke foto aslinya, sehingga 12/12 -> 1/12 dan 1/12 -> 12/12.
-function withClones<T>(a: T[], loop: boolean): T[] {
-  return loop ? [a[a.length - 1], ...a, a[0]] : a;
+type Slide = { p: Photo; clone: boolean; real: number };
+function toSlides(a: Photo[], loop: boolean): Slide[] {
+  const n = a.length;
+  const base = a.map((p, k) => ({ p, clone: false, real: k }));
+  return loop ? [{ p: a[n - 1], clone: true, real: n - 1 }, ...base, { p: a[0], clone: true, real: 0 }] : base;
 }
 
 function useLoop(n: number, start = 0) {
@@ -63,6 +142,9 @@ function useLoop(n: number, start = 0) {
     return () => { window.removeEventListener("resize", onResize); window.clearTimeout(timer.current); };
   }, []);
 
+  // Video file yang sedang diputar dijeda saat pindah slide
+  useEffect(() => { ref.current?.querySelectorAll("video").forEach((v) => v.pause()); }, [i]);
+
   const onScroll = () => {
     const el = ref.current;
     if (!el) return;
@@ -88,12 +170,16 @@ function useLoop(n: number, start = 0) {
   return { ref, i, loop, step, props };
 }
 
-// Layar penuh: foto berjajar tanpa jarak dalam satu strip yang mengikuti jari
+// Jika ada video, panah selalu tampil (di HP juga), karena menggeser di atas pemutar video tidak selalu bisa
+const arrowCls = (hasMedia: boolean) => `absolute top-1/2 -translate-y-1/2 rounded-full bg-white/90 shadow ${hasMedia ? "" : "hidden md:block"}`;
+
+// Layar penuh: foto/video berjajar tanpa jarak dalam satu strip yang mengikuti jari
 // (swipe 1 jari di HP, geser 2 jari di trackpad). Panah & keyboard juga bisa. Berputar tanpa ujung.
 export function Lightbox({ photos, index, onClose }: { photos: Photo[]; index: number; onClose: () => void }) {
   const n = photos.length;
   const { ref, i, loop, step, props } = useLoop(n, index);
-  const slides = withClones(photos, loop);
+  const slides = toSlides(photos, loop);
+  const hasMedia = photos.some((p) => !isImg(p));
   useEffect(() => {
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden"; // halaman di belakang tidak ikut bergulir
@@ -108,17 +194,19 @@ export function Lightbox({ photos, index, onClose }: { photos: Photo[]; index: n
       window.removeEventListener("keydown", onKey);
     };
   }, []);
-  const arrow = "absolute top-1/2 hidden -translate-y-1/2 rounded-full bg-white/90 px-3 py-2 shadow md:block";
   return (
     <div role="dialog" aria-modal="true" aria-label="Galeri foto" className="fixed inset-0 z-50 bg-black">
       <div ref={ref} {...props} className={`flex h-full snap-x snap-mandatory overflow-x-auto overscroll-x-contain ${noBar}`}>
-        {slides.map((p, k) => {
-          const real = loop ? (k - 1 + n) % n : k;
-          const gap = Math.abs(real - index);
+        {slides.map((s, k) => {
+          const gap = Math.abs(s.real - index);
           const near = Math.min(gap, n - gap) < 2;
           return (
             <div key={k} className="flex h-full w-full shrink-0 snap-center items-center justify-center">
-              <img src={img(p.url, 1400)} alt={p.alt || ""} loading={near ? "eager" : "lazy"} decoding="async" draggable={false} className="max-h-full max-w-full select-none object-contain" />
+              {isImg(s.p) ? (
+                <img src={img(s.p.url, 1400)} alt={s.p.alt || ""} loading={near ? "eager" : "lazy"} decoding="async" draggable={false} className="max-h-full max-w-full select-none object-contain" />
+              ) : (
+                <div className="h-[75vh] w-full max-w-4xl px-2">{s.clone ? <Placeholder p={s.p} /> : <Player p={s.p} active={s.real === i} />}</div>
+              )}
             </div>
           );
         })}
@@ -127,15 +215,15 @@ export function Lightbox({ photos, index, onClose }: { photos: Photo[]; index: n
       {n > 1 && (
         <>
           <span className="absolute left-4 top-4 rounded-full bg-black/60 px-3 py-1 text-sm text-white">{i + 1}/{n}</span>
-          <button onClick={() => step(-1)} className={`${arrow} left-3`} aria-label="Sebelumnya">‹</button>
-          <button onClick={() => step(1)} className={`${arrow} right-3`} aria-label="Berikutnya">›</button>
+          <button onClick={() => step(-1)} className={`${arrowCls(hasMedia)} left-3 px-3 py-2`} aria-label="Sebelumnya">‹</button>
+          <button onClick={() => step(1)} className={`${arrowCls(hasMedia)} right-3 px-3 py-2`} aria-label="Berikutnya">›</button>
         </>
       )}
     </div>
   );
 }
 
-// Foto di halaman detail: strip yang bisa digeser, klik untuk layar penuh
+// Foto di halaman detail: strip yang bisa digeser, klik foto untuk layar penuh
 export function Photos({ photos }: { photos: Photo[] }) {
   if (!photos.length) return null;
   return <div className="max-w-3xl overflow-hidden rounded-xl"><Carousel photos={photos} aspect="aspect-[4/3]" /></div>;
@@ -146,7 +234,7 @@ export const Badge = ({ children }: { children: ReactNode }) => <span className=
 export function ProductCard({ p }: { p: any }) {
   return (
     <Link to={`/produk/${p.slug}`} className="card block transition hover:shadow-md">
-      <Img src={p.images?.[0]?.url} alt={p.name} className="aspect-[4/3] w-full object-cover" />
+      <Cover images={p.images} alt={p.name} className="aspect-[4/3] w-full object-cover" />
       <div className="space-y-1 p-4">
         <Badge>{p.material}</Badge>
         <h3 className="font-semibold">{p.name}</h3>
@@ -159,7 +247,7 @@ export function ProductCard({ p }: { p: any }) {
 export function ProjectCard({ p }: { p: any }) {
   return (
     <Link to={`/proyek/${p.slug}`} className="card block transition hover:shadow-md">
-      <Img src={p.images?.[0]?.url} alt={p.title} className="aspect-[4/3] w-full object-cover" />
+      <Cover images={p.images} alt={p.title} className="aspect-[4/3] w-full object-cover" />
       <div className="space-y-1 p-4">
         <h3 className="font-semibold">{p.title}</h3>
         <p className="text-sm text-wood-500">{[p.location, p.year].filter(Boolean).join(", ")}</p>
@@ -184,32 +272,35 @@ export function Md({ text }: { text: string }) {
   );
 }
 
-// Carousel ala Instagram: foto menyambung tanpa jarak, mengikuti jari/trackpad, titik penanda & 1/N.
-// Berputar tanpa ujung: setelah foto terakhir kembali ke foto pertama, dan sebaliknya.
+// Carousel ala Instagram: foto dan video menyambung tanpa jarak, mengikuti jari/trackpad, titik penanda & 1/N.
+// Berputar tanpa ujung: setelah item terakhir kembali ke item pertama, dan sebaliknya.
 export function Carousel({ photos, aspect = "aspect-square" }: { photos: Photo[]; aspect?: string }) {
   const n = photos.length;
   const { ref, i, loop, step, props } = useLoop(n, 0);
-  const slides = withClones(photos, loop);
+  const slides = toSlides(photos, loop);
+  const hasMedia = photos.some((p) => !isImg(p));
   const [open, setOpen] = useState(false);
-  const arrow = "absolute top-1/2 hidden -translate-y-1/2 rounded-full bg-white/90 px-3 py-1 shadow md:block";
   return (
     <div className="relative">
       <div ref={ref} {...props} className={`flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain ${noBar}`}>
-        {slides.map((p, k) => {
-          const real = loop ? (k - 1 + n) % n : k;
-          return (
-            <button key={k} type="button" onClick={() => setOpen(true)} className="w-full shrink-0 snap-center" aria-label={`Perbesar foto ${real + 1} dari ${n}`}>
-              <Img src={p.url} alt={p.alt} w={800} className={`${aspect} w-full select-none object-cover`} />
+        {slides.map((s, k) =>
+          isImg(s.p) ? (
+            <button key={k} type="button" onClick={() => setOpen(true)} className="w-full shrink-0 snap-center" aria-label={`Perbesar foto ${s.real + 1} dari ${n}`}>
+              <Img src={s.p.url} alt={s.p.alt} w={800} className={`${aspect} w-full select-none object-cover`} />
             </button>
-          );
-        })}
+          ) : (
+            <div key={k} className={`relative w-full shrink-0 snap-center ${aspect}`}>
+              <div className="absolute inset-0">{s.clone ? <Placeholder p={s.p} /> : <Player p={s.p} active={s.real === i} />}</div>
+            </div>
+          )
+        )}
       </div>
       {n > 1 && (
         <>
-          <span className="absolute right-3 top-3 rounded-full bg-black/60 px-2 py-0.5 text-xs text-white">{i + 1}/{n}</span>
-          <button type="button" onClick={() => step(-1)} aria-label="Foto sebelumnya" className={`${arrow} left-2`}>‹</button>
-          <button type="button" onClick={() => step(1)} aria-label="Foto berikutnya" className={`${arrow} right-2`}>›</button>
-          {n <= 20 && <div className="absolute bottom-3 left-0 right-0 flex justify-center gap-1.5">{photos.map((_, k) => <span key={k} className={`h-1.5 w-1.5 rounded-full shadow ${k === i ? "bg-white" : "bg-white/50"}`} />)}</div>}
+          <span className="pointer-events-none absolute right-3 top-3 rounded-full bg-black/60 px-2 py-0.5 text-xs text-white">{i + 1}/{n}</span>
+          <button type="button" onClick={() => step(-1)} aria-label="Sebelumnya" className={`${arrowCls(hasMedia)} left-2 px-3 py-1`}>‹</button>
+          <button type="button" onClick={() => step(1)} aria-label="Berikutnya" className={`${arrowCls(hasMedia)} right-2 px-3 py-1`}>›</button>
+          {n <= 20 && <div className="pointer-events-none absolute bottom-3 left-0 right-0 flex justify-center gap-1.5">{photos.map((_, k) => <span key={k} className={`h-1.5 w-1.5 rounded-full shadow ${k === i ? "bg-white" : "bg-white/50"}`} />)}</div>}
         </>
       )}
       {open && <Lightbox photos={photos} index={i} onClose={() => setOpen(false)} />}

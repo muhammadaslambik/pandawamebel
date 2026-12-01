@@ -1,5 +1,6 @@
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useFetch, rupiah } from "../lib/api";
+import { coverUrl } from "../lib/embed";
 import { useSettings, useSeo, waLink } from "../lib/settings";
 import { Badge, Carousel, Img, Photos, ProductCard, ProjectCard, State } from "../components/ui";
 
@@ -33,7 +34,7 @@ export function ProductDetail() {
   const { slug } = useParams();
   const s = useSettings();
   const { data: p, error, loading } = useFetch<any>(`/api/public/products/${slug}`);
-  useSeo(p ? `${p.name} | Pandawa Mebel` : "Produk | Pandawa Mebel", p?.description?.slice(0, 155), p?.images?.[0]?.url);
+  useSeo(p ? `${p.name} | Pandawa Mebel` : "Produk | Pandawa Mebel", p?.description?.slice(0, 155), coverUrl(p?.images));
   return (
     <div className="container-x py-10">
       <State loading={loading} error={error}>
@@ -65,7 +66,7 @@ export function Projects() {
 export function ProjectDetail() {
   const { slug } = useParams();
   const { data: p, error, loading } = useFetch<any>(`/api/public/projects/${slug}`);
-  useSeo(p ? `${p.title} | Pandawa Mebel` : "Proyek | Pandawa Mebel", p?.description?.slice(0, 155), p?.images?.[0]?.url);
+  useSeo(p ? `${p.title} | Pandawa Mebel` : "Proyek | Pandawa Mebel", p?.description?.slice(0, 155), coverUrl(p?.images));
   return (
     <div className="container-x py-10">
       <State loading={loading} error={error}>
@@ -91,7 +92,7 @@ export function GalleryPage() {
       <State loading={loading} error={error} empty={!data?.length}>
         <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {data?.map((g) => {
-            const photos = (g.images?.length ? g.images : [{ url: g.image_url }]).map((p: any) => ({ url: p.url, alt: p.alt || g.title }));
+            const photos = (g.images?.length ? g.images : [{ url: g.image_url }]).map((p: any) => ({ ...p, alt: p.alt || g.title }));
             return (
               <article key={g.id} className="card">
                 <h2 className="p-3 font-semibold">{g.title}</h2>

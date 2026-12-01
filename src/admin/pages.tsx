@@ -1,8 +1,9 @@
 import { FormEvent, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, img, useFetch } from "../lib/api";
+import { coverUrl } from "../lib/embed";
 import { Icon } from "./icons";
-import { ImageUploader, Pager, toast } from "./bits";
+import { HeroVideoField, ImageUploader, Pager, toast } from "./bits";
 
 export function Login({ onDone }: { onDone: (u: any) => void }) {
   const [f, setF] = useState({ login: "", password: "" });
@@ -69,7 +70,7 @@ export function Dashboard() {
             {!latest.loading && !latest.data?.rows?.length && <li className="py-4 text-sm text-wood-500">Belum ada produk.</li>}
             {latest.data?.rows?.slice(0, 5).map((p: any) => (
               <li key={p.id} className="flex items-center gap-3 py-3">
-                {p.images?.[0]?.url ? <img src={img(p.images[0].url, 120)} alt="" className="h-12 w-16 shrink-0 rounded-lg object-cover" /> : <span className="adm-tile h-12 w-16 shrink-0"><Icon n="box" /></span>}
+                {coverUrl(p.images) ? <img src={img(coverUrl(p.images)!, 120)} alt="" className="h-12 w-16 shrink-0 rounded-lg object-cover" /> : <span className="adm-tile h-12 w-16 shrink-0"><Icon n="box" /></span>}
                 <div className="min-w-0 flex-1"><p className="truncate font-semibold">{p.name}</p><p className="text-xs text-wood-500">{p.material}</p></div>
                 <span className={`adm-badge ${p.published ? "adm-ok" : ""}`}>{p.published ? "Tayang" : "Draf"}</span>
               </li>
@@ -141,6 +142,14 @@ export function SettingsPage() {
         <div className="mt-2"><ImageUploader max={1} value={v.hero_image ? [{ url: v.hero_image }] : []} onChange={(l) => setV({ ...v, hero_image: l[0]?.url || "" })} /></div>
         <p className="mt-1 text-xs text-wood-500">Kosongkan (hapus gambar) untuk memakai gambar bawaan. Jangan lupa klik Simpan pengaturan.</p>
       </div>
+      {/* Gaya ikon sosial di footer */}
+      <label className="block text-sm font-medium">Gaya ikon sosial media (footer)
+        <select className="input mt-1 font-normal" value={v.social_style || "mono"} onChange={(e) => setV({ ...v, social_style: e.target.value })}>
+          <option value="mono">Hitam putih (polos)</option>
+          <option value="color">Berwarna (warna asli tiap logo)</option>
+        </select>
+      </label>
+      <HeroVideoField value={v.hero_video || ""} onChange={(x) => setV({ ...v, hero_video: x })} />
       {SET.map(([k, l, big]) => (
         <label key={k} className="block text-sm font-medium">{l}
           {big ? <textarea rows={3} className="input mt-1 font-normal" value={v[k] || ""} onChange={(e) => setV({ ...v, [k]: e.target.value })} />

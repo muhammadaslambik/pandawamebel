@@ -16,13 +16,13 @@ export const CFG: Record<string, Cfg> = {
     { k: "name", l: "Nama produk", t: "text" }, { k: "category_id", l: "Kategori", t: "category" }, mat,
     { k: "description", l: "Deskripsi", t: "textarea", rows: 5 }, { k: "specs", l: "Spesifikasi (satu per baris, format Label: Nilai)", t: "specs" },
     { k: "price", l: "Harga (kosongkan = hubungi kami)", t: "number" }, { k: "featured", l: "Produk unggulan", t: "check", def: false }, pub,
-    { k: "images", l: "Gambar", t: "images", def: [] }] },
+    { k: "images", l: "Gambar dan video", t: "images", def: [] }] },
   projects: { title: "Proyek", cols: [["title", "Judul"], ["location", "Lokasi"], ["year", "Tahun"], ["published", "Tayang"]], fields: [
     { k: "title", l: "Judul proyek", t: "text" }, { k: "client", l: "Klien (opsional)", t: "text" }, { k: "location", l: "Lokasi", t: "text" },
-    { k: "year", l: "Tahun", t: "number" }, mat, { k: "description", l: "Deskripsi", t: "textarea", rows: 5 }, pub, { k: "images", l: "Galeri", t: "images", def: [] }] },
+    { k: "year", l: "Tahun", t: "number" }, mat, { k: "description", l: "Deskripsi", t: "textarea", rows: 5 }, pub, { k: "images", l: "Galeri foto dan video", t: "images", def: [] }] },
   gallery: { title: "Galeri", cols: [["title", "Judul"], ["sort_order", "Urutan"], ["published", "Tayang"]], fields: [
     { k: "title", l: "Judul", t: "text" }, { k: "caption", l: "Keterangan", t: "text" },
-    { k: "sort_order", l: "Urutan", t: "number", def: 0 }, pub, { k: "images", l: "Foto album (bisa banyak; urutan = urutan geser)", t: "images", def: [] }] },
+    { k: "sort_order", l: "Urutan", t: "number", def: 0 }, pub, { k: "images", l: "Foto dan video album (bisa banyak; urutan = urutan geser)", t: "images", def: [] }] },
   posts: { title: "Artikel", cols: [["title", "Judul"], ["status", "Status"]], fields: [
     { k: "title", l: "Judul", t: "text" }, { k: "excerpt", l: "Ringkasan", t: "textarea", rows: 2 },
     { k: "content", l: "Isi (markdown: ## judul, - daftar, 1. daftar bernomor)", t: "textarea", rows: 12 },

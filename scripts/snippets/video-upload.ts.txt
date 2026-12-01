@@ -1,0 +1,40 @@
+// ===== Video (file): diunggah per potongan 512 KB agar hemat CPU/memori Worker =====
+const VIDEO_MIME = ["video/mp4", "video/webm"];
+const MAX_VIDEO = 10 * 1024 * 1024;
+const CHUNK = 524288;
+app.post("/admin/media/video/start", async (c) => {
+  const b: any = await body(c);
+  const type = String(b?.type || ""), size = Number(b?.size);
+  if (!VIDEO_MIME.includes(type)) return c.json({ error: "Gunakan video MP4 atau WebM" }, 400);
+  if (!Number.isFinite(size) || size <= 0 || size > MAX_VIDEO) return c.json({ error: "Video terlalu besar (maks 10 MB). Untuk video lebih panjang, pakai link YouTube." }, 413);
+  const row = (await getDb(c.env)("INSERT INTO media(mime,data_b64,size) VALUES($1,'',$2) RETURNING id", [type, Math.floor(size)]))[0];
+  return c.json({ id: row.id, chunk: CHUNK });
+});
+app.post("/admin/media/video/part", async (c) => {
+  const b: any = await body(c);
+  const id = Number(b?.id), idx = Number(b?.index), data = String(b?.data || "");
+  if (!Number.isInteger(id) || !Number.isInteger(idx) || idx < 0 || idx > Math.ceil(MAX_VIDEO / CHUNK) || data.length > 720000 || !/^[A-Za-z0-9+/=]+$/.test(data)) return c.json({ error: "Potongan video tidak valid" }, 400);
+  const db = getDb(c.env);
+  const m = (await db("SELECT mime FROM media WHERE id=$1", [id]))[0];
+  if (!m || !String(m.mime).startsWith("video/")) return c.json({ error: "Unggahan tidak ditemukan" }, 404);
+  await db("INSERT INTO media_parts(media_id,idx,data_b64) VALUES($1,$2,$3) ON CONFLICT (media_id,idx) DO UPDATE SET data_b64=$3", [id, idx, data]);
+  return c.json({ ok: true });
+});
+app.post("/admin/media/video/finish", async (c) => {
+  const b: any = await body(c);
+  const id = Number(b?.id);
+  const db = getDb(c.env);
+  const m = Number.isInteger(id) ? (await db("SELECT mime,size FROM media WHERE id=$1", [id]))[0] : null;
+  if (!m || !String(m.mime).startsWith("video/")) return c.json({ error: "Unggahan tidak ditemukan" }, 404);
+  const t = (await db("SELECT COUNT(*)::int n, COALESCE(SUM(octet_length(decode(data_b64,'base64'))),0)::int bytes FROM media_parts WHERE media_id=$1", [id]))[0];
+  if (t.n !== Math.ceil(m.size / CHUNK) || t.bytes !== m.size) {
+    await db("DELETE FROM media WHERE id=$1", [id]); // potongan ikut terhapus (ON DELETE CASCADE)
+    return c.json({ error: "Unggahan video tidak lengkap, coba lagi" }, 400);
+  }
+  return c.json({ url: `/api/media/${id}`, fileId: `media:${id}` });
+});
+app.delete("/admin/media/video/:id{[0-9]+}", async (c) => {
+  await getDb(c.env)("DELETE FROM media WHERE id=$1 AND mime LIKE 'video/%'", [c.req.param("id")]);
+  return c.json({ ok: true });
+});
+

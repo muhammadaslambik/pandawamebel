@@ -36,10 +36,22 @@ const ICONS: Record<string, ReactNode> = {
 };
 const LABELS: Record<string, string> = { whatsapp: "WhatsApp", instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok", twitter: "X", youtube: "YouTube", email: "Email" };
 
+// Warna asli tiap platform (dipakai jika Pengaturan -> Gaya ikon sosial = Berwarna)
+const BRAND: Record<string, string> = {
+  whatsapp: "#25D366",
+  instagram: "linear-gradient(45deg,#f58529,#dd2a7b 55%,#8134af)",
+  facebook: "#1877F2",
+  tiktok: "#000000",
+  twitter: "#000000",
+  youtube: "#FF0000",
+  email: "#B95A1E",
+};
+
 // Pastikan link sosial punya https:// (kalau admin hanya mengetik "instagram.com/akun")
 const ext = (u: string) => (/^https?:\/\//i.test(u) ? u : "https://" + u.replace(/^\/+/, ""));
 
 function Socials({ s }: { s: Record<string, string> }) {
+  const color = s.social_style === "color"; // default: hitam putih
   const items: [string, string][] = [["whatsapp", waLink(s as any)]];
   if (s.email) items.push(["email", `mailto:${s.email}`]);
   for (const k of ["instagram", "facebook", "tiktok", "twitter", "youtube"]) if (s[k]) items.push([k, ext(s[k])]);
@@ -51,7 +63,8 @@ function Socials({ s }: { s: Record<string, string> }) {
           href={href}
           {...(k === "email" ? {} : { target: "_blank", rel: "noopener noreferrer" })}
           aria-label={LABELS[k]}
-          className="group relative inline-flex h-10 w-10 items-center justify-center rounded-full border border-wood-700 bg-white/5 text-wood-100 transition hover:border-transparent hover:bg-accent-500 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500"
+          style={color ? { background: BRAND[k] } : undefined}
+          className={`group relative inline-flex h-10 w-10 items-center justify-center rounded-full border transition focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 ${color ? "border-white/25 text-white hover:scale-110" : "border-wood-700 bg-white/5 text-wood-100 hover:border-transparent hover:bg-accent-500 hover:text-white"}`}
         >
           {ICONS[k]}
           <span role="tooltip" className="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-black px-2 py-1 text-xs font-medium text-white opacity-0 shadow transition group-hover:opacity-100 group-focus-visible:opacity-100">{LABELS[k]}</span>

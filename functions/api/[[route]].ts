@@ -108,6 +108,46 @@ app.post("/admin/media", async (c) => {
   return c.json({ url: `/api/media/${row.id}`, fileId: `media:${row.id}` });
 });
 
+// ===== Video (file): diunggah per potongan 512 KB agar hemat CPU/memori Worker =====
+const VIDEO_MIME = ["video/mp4", "video/webm"];
+const MAX_VIDEO = 10 * 1024 * 1024;
+const CHUNK = 524288;
+app.post("/admin/media/video/start", async (c) => {
+  const b: any = await body(c);
+  const type = String(b?.type || ""), size = Number(b?.size);
+  if (!VIDEO_MIME.includes(type)) return c.json({ error: "Gunakan video MP4 atau WebM" }, 400);
+  if (!Number.isFinite(size) || size <= 0 || size > MAX_VIDEO) return c.json({ error: "Video terlalu besar (maks 10 MB). Untuk video lebih panjang, pakai link YouTube." }, 413);
+  const row = (await getDb(c.env)("INSERT INTO media(mime,data_b64,size) VALUES($1,'',$2) RETURNING id", [type, Math.floor(size)]))[0];
+  return c.json({ id: row.id, chunk: CHUNK });
+});
+app.post("/admin/media/video/part", async (c) => {
+  const b: any = await body(c);
+  const id = Number(b?.id), idx = Number(b?.index), data = String(b?.data || "");
+  if (!Number.isInteger(id) || !Number.isInteger(idx) || idx < 0 || idx > Math.ceil(MAX_VIDEO / CHUNK) || data.length > 720000 || !/^[A-Za-z0-9+/=]+$/.test(data)) return c.json({ error: "Potongan video tidak valid" }, 400);
+  const db = getDb(c.env);
+  const m = (await db("SELECT mime FROM media WHERE id=$1", [id]))[0];
+  if (!m || !String(m.mime).startsWith("video/")) return c.json({ error: "Unggahan tidak ditemukan" }, 404);
+  await db("INSERT INTO media_parts(media_id,idx,data_b64) VALUES($1,$2,$3) ON CONFLICT (media_id,idx) DO UPDATE SET data_b64=$3", [id, idx, data]);
+  return c.json({ ok: true });
+});
+app.post("/admin/media/video/finish", async (c) => {
+  const b: any = await body(c);
+  const id = Number(b?.id);
+  const db = getDb(c.env);
+  const m = Number.isInteger(id) ? (await db("SELECT mime,size FROM media WHERE id=$1", [id]))[0] : null;
+  if (!m || !String(m.mime).startsWith("video/")) return c.json({ error: "Unggahan tidak ditemukan" }, 404);
+  const t = (await db("SELECT COUNT(*)::int n, COALESCE(SUM(octet_length(decode(data_b64,'base64'))),0)::int bytes FROM media_parts WHERE media_id=$1", [id]))[0];
+  if (t.n !== Math.ceil(m.size / CHUNK) || t.bytes !== m.size) {
+    await db("DELETE FROM media WHERE id=$1", [id]); // potongan ikut terhapus (ON DELETE CASCADE)
+    return c.json({ error: "Unggahan video tidak lengkap, coba lagi" }, 400);
+  }
+  return c.json({ url: `/api/media/${id}`, fileId: `media:${id}` });
+});
+app.delete("/admin/media/video/:id{[0-9]+}", async (c) => {
+  await getDb(c.env)("DELETE FROM media WHERE id=$1 AND mime LIKE 'video/%'", [c.req.param("id")]);
+  return c.json({ ok: true });
+});
+
 // ===== Kelola admin (didaftarkan SEBELUM rute generik) =====
 const ADMIN_COLS = "id,name,email,phone,created_at";
 app.get("/admin/admins", async (c) => c.json(await getDb(c.env)(`SELECT ${ADMIN_COLS} FROM admin_users ORDER BY id`)));
@@ -167,7 +207,7 @@ async function save(c: any, name: string, id?: string) {
   const d: any = { ...p.data };
   if (r.slug) d.slug = slugify(d.slug || d[r.slug]) || "item";
   // Galeri: foto pertama jadi sampul (image_url)
-  if (name === "gallery") { d.image_url = d.images?.[0]?.url; d.file_id = d.images?.[0]?.fileId ?? ""; }
+  if (name === "gallery") { const cov = d.images?.find((x: any) => !x.kind || x.kind === "image") || d.images?.[0]; d.image_url = cov?.url; d.file_id = cov?.fileId ?? ""; }
   const isJ = (k: string) => r.json?.includes(k);
   const vals = r.cols.map((k) => (isJ(k) ? JSON.stringify(d[k] ?? []) : d[k] ?? null));
   const ph = r.cols.map((k, i) => `$${i + 1}${isJ(k) ? "::jsonb" : ""}`);
@@ -217,10 +257,36 @@ app.delete("/admin/:res/:id", async (c) => {
 
 // Tampilkan gambar dari Neon (publik, di-cache browser 1 hari)
 app.get("/media/:id{[0-9]+}", async (c) => {
-  const r = (await getDb(c.env)("SELECT mime,data_b64 FROM media WHERE id=$1", [c.req.param("id")]))[0];
+  const id = c.req.param("id");
+  const db = getDb(c.env);
+  const r = (await db("SELECT mime,size,data_b64 FROM media WHERE id=$1", [id]))[0];
   if (!r) return c.notFound();
-  const bin = Uint8Array.from(atob(r.data_b64), (ch) => ch.charCodeAt(0));
-  return new Response(bin, { headers: { "Content-Type": r.mime, "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox" } });
+  const safe = { "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox" };
+  if (!String(r.mime).startsWith("video/")) {
+    const bin = Uint8Array.from(atob(r.data_b64), (ch) => ch.charCodeAt(0));
+    return new Response(bin, { headers: { "Content-Type": r.mime, "Cache-Control": "public, max-age=86400", ...safe } });
+  }
+  // Video: dilayani per potongan dengan dukungan Range (wajib agar bisa diputar/digeser di Safari & HP)
+  const size = Number(r.size);
+  const rg = /^bytes=(\d*)-(\d*)$/.exec(c.req.header("Range") || "");
+  let start = 0, end = size - 1;
+  if (rg) {
+    if (rg[1] === "") start = Math.max(0, size - Number(rg[2] || 0));
+    else { start = Number(rg[1]); if (rg[2] !== "") end = Math.min(size - 1, Number(rg[2])); }
+    if (start > end || start >= size) return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${size}` } });
+    end = Math.min(end, start + 4 * CHUNK - 1); // maks 2 MB per respons
+  }
+  const parts = await db("SELECT idx,data_b64 FROM media_parts WHERE media_id=$1 AND idx BETWEEN $2 AND $3 ORDER BY idx", [id, Math.floor(start / CHUNK), Math.floor(end / CHUNK)]);
+  const out = new Uint8Array(end - start + 1);
+  for (const p of parts) {
+    const s = atob(p.data_b64);
+    const base = p.idx * CHUNK;
+    const from = Math.max(start, base), to = Math.min(end + 1, base + s.length);
+    for (let k = from; k < to; k++) out[k - start] = s.charCodeAt(k - base);
+  }
+  const headers: Record<string, string> = { "Content-Type": r.mime, "Accept-Ranges": "bytes", "Content-Length": String(out.length), "Cache-Control": "public, max-age=86400", ...safe };
+  if (rg) headers["Content-Range"] = `bytes ${start}-${end}/${size}`;
+  return new Response(out, { status: rg ? 206 : 200, headers });
 });
 
 // ===== API publik (hanya data yang sudah publish) =====

@@ -11,6 +11,8 @@ const image = z.object({
   url: imgUrl,
   fileId: z.string().max(100).optional().default(""),
   alt: z.string().max(200).optional().default(""),
+  kind: z.enum(["image", "video", "embed"]).optional(),
+  provider: z.string().max(30).optional(),
 });
 
 export const loginSchema = z.object({
@@ -99,7 +101,7 @@ export const messageStatusSchema = z.object({
 // Kunci pengaturan yang boleh diubah dari admin
 export const SETTING_KEYS = [
   "business_name","tagline","hero_title","hero_subtitle","whatsapp","email","address",
-  "instagram","facebook","tiktok","twitter","youtube","opening_hours","maps_embed","seo_title","seo_description","hero_image",
+  "instagram","facebook","tiktok","twitter","youtube","social_style","opening_hours","maps_embed","seo_title","seo_description","hero_image","hero_video",
 ] as const;
 
 export const settingsSchema = z.object(

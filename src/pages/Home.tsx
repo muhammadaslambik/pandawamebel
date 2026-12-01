@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { img, useFetch } from "../lib/api";
 import { useSettings, useSeo, waLink } from "../lib/settings";
-import { ProductCard, ProjectCard, State } from "../components/ui";
+import { HeroBg, ProductCard, ProjectCard, State } from "../components/ui";
 
 const steps = ["Konsultasi", "Survei", "Desain", "Produksi", "Pemasangan"];
 const perks = [
@@ -21,7 +21,7 @@ export default function Home() {
   return (
     <>
       <section className="relative overflow-hidden bg-wood-900 text-white">
-        <img src={heroSrc} alt="" className="absolute inset-0 h-full w-full object-cover" />
+        <HeroBg src={heroSrc} video={s.hero_video} />
         <div className="absolute inset-0 bg-black/55 md:bg-transparent md:bg-gradient-to-r md:from-black/60 md:via-black/10 md:to-transparent" aria-hidden />
         <div className="container-x relative py-16 md:py-28">
           <div className="max-w-2xl rounded-3xl bg-black/40 p-6 shadow-2xl ring-1 ring-white/15 backdrop-blur-md md:p-10">
