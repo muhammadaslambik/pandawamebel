@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, img, useFetch } from "../lib/api";
 import { coverUrl } from "../lib/embed";
@@ -183,6 +183,10 @@ const showPhone = (p?: string | null) => (p ? (p.startsWith("62") ? "0" + p.slic
 
 function AdminForm({ initial, onClose, onSaved }: { initial: AdminRow | null; onClose: () => void; onSaved: () => void }) {
   const [v, setV] = useState({ name: initial?.name || "", phone: showPhone(initial?.phone), email: initial?.email || "", password: "" });
+  const base = useRef(JSON.stringify(v));
+  const down = useRef(false);
+  const tryClose = () => { if (JSON.stringify(v) !== base.current && !confirm("Perubahan belum disimpan. Tutup dan buang perubahan?")) return; onClose(); };
+  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape") tryClose(); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); });
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
   async function submit(e: FormEvent) {
     e.preventDefault(); setBusy(true); setErr("");
@@ -191,7 +195,7 @@ function AdminForm({ initial, onClose, onSaved }: { initial: AdminRow | null; on
     setBusy(false);
   }
   return (
-    <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 overflow-y-auto bg-black/50 p-4">
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 overflow-y-auto bg-black/50 p-4" onPointerDown={(e) => { down.current = e.target === e.currentTarget; }} onClick={(e) => { if (down.current && e.target === e.currentTarget) tryClose(); }}>
       <form onSubmit={submit} className="mx-auto max-w-md space-y-4 rounded-xl bg-white p-5">
         <h2 className="serif text-xl font-bold">{initial ? "Ubah" : "Tambah"} Admin</h2>
         <label className="block text-sm font-medium">Nama<input className="input mt-1 font-normal" value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} /></label>

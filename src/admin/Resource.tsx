@@ -1,4 +1,4 @@
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api, useFetch } from "../lib/api";
 import { ImageUploader, Pager, toast } from "./bits";
@@ -41,8 +41,14 @@ function Form({ name, id, onClose, onSaved }: { name: string; id: number | null;
   const [v, setV] = useState<any>(() => Object.fromEntries(c.fields.map((f) => [f.k, f.def ?? ""])));
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState("");
+  // Klik di luar formulir / tombol Esc = tutup. Jika ada perubahan yang belum disimpan, tanya dulu agar data tidak hilang tanpa sengaja.
+  const base = useRef(JSON.stringify(v));
+  const down = useRef(false);
+  const setLoaded = (nv: any) => { base.current = JSON.stringify(nv); setV(nv); };
+  const tryClose = () => { if (saving) return; if (JSON.stringify(v) !== base.current && !confirm("Perubahan belum disimpan. Tutup dan buang perubahan?")) return; onClose(); };
+  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape") tryClose(); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); });
   useEffect(() => {
-    if (id) api(`/api/admin/${name}/${id}`).then((d) => setV({ ...d, specs: specsToText(d.specs), price: d.price ?? "", category_id: d.category_id ?? "", images: d.images?.length ? d.images : d.image_url ? [{ url: d.image_url, fileId: d.file_id || "", alt: d.title || "" }] : d.images ?? [] })).catch((e) => setErr(e.message));
+    if (id) api(`/api/admin/${name}/${id}`).then((d) => setLoaded({ ...d, specs: specsToText(d.specs), price: d.price ?? "", category_id: d.category_id ?? "", images: d.images?.length ? d.images : d.image_url ? [{ url: d.image_url, fileId: d.file_id || "", alt: d.title || "" }] : d.images ?? [] })).catch((e) => setErr(e.message));
   }, [id, name]);
   async function submit(e: FormEvent) {
     e.preventDefault(); setSaving(true); setErr("");
@@ -59,7 +65,7 @@ function Form({ name, id, onClose, onSaved }: { name: string; id: number | null;
     setSaving(false);
   }
   return (
-    <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 overflow-y-auto bg-black/50 p-4">
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 overflow-y-auto bg-black/50 p-4" onPointerDown={(e) => { down.current = e.target === e.currentTarget; }} onClick={(e) => { if (down.current && e.target === e.currentTarget) tryClose(); }}>
       <form onSubmit={submit} className="mx-auto max-w-2xl space-y-4 rounded-xl bg-white p-5">
         <h2 className="font-display text-xl font-bold">{id ? "Ubah" : "Tambah"} {c.title}</h2>
         {c.fields.map((f) => (

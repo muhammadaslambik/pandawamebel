@@ -79,6 +79,7 @@ export default function Layout() {
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
   useEffect(() => { window.scrollTo(0, 0); setOpen(false); }, [pathname]);
+  useEffect(() => { if (!open) return; const k = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [open]);
   // Data terstruktur untuk SEO lokal
   const ld = {
     "@context": "https://schema.org", "@type": "FurnitureStore", name: s.business_name || "Pandawa Mebel", description: s.tagline, logo: location.origin + "/logo.png", image: location.origin + "/hero.jpg",
@@ -89,6 +90,7 @@ export default function Layout() {
   return (
     <div className="site-bg flex min-h-screen flex-col">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }} />
+      {open && <div className="fixed inset-0 z-30 md:hidden" onClick={() => setOpen(false)} aria-hidden="true" />}
       <header className="site-header sticky top-0 z-40 backdrop-blur">
         <div className="container-x flex items-center justify-between py-2">
           <Link to="/" aria-label="Pandawa Mebel - Beranda" className="shrink-0"><Brand /></Link>
@@ -114,7 +116,7 @@ export default function Layout() {
         </div>
         <p className="border-t border-wood-700 py-4 text-center text-xs text-wood-300">© {new Date().getFullYear()} {s.business_name || "Pandawa Mebel"}</p>
       </footer>
-      <a href={waLink(s)} target="_blank" rel="noopener noreferrer" aria-label="Chat WhatsApp" className="fixed bottom-4 right-4 z-40 rounded-full bg-green-700 px-5 py-3 font-semibold text-white shadow-lg hover:bg-green-600">WhatsApp</a>
+      <a href={waLink(s)} target="_blank" rel="noopener noreferrer" aria-label="Chat WhatsApp" className={`fixed bottom-4 right-4 z-40 rounded-full bg-green-700 px-5 py-3 font-semibold text-white shadow-lg hover:bg-green-600 ${open ? "pointer-events-none" : ""}`}>WhatsApp</a>
     </div>
   );
 }
