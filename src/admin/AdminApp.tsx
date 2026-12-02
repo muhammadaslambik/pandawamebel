@@ -4,13 +4,14 @@ import { api } from "../lib/api";
 import { Toaster } from "./bits";
 import { Icon } from "./icons";
 import Resource from "./Resource";
+import DomainsPage from "./Domains";
 import { AdminsPage, Dashboard, Inbox, Login, PasswordPage, SettingsPage } from "./pages";
 
 type Item = [string, string, string]; // [path, label, ikon]
 const groups: { label: string; items: Item[] }[] = [
   { label: "Konten", items: [["", "Dashboard", "dashboard"], ["produk", "Produk", "box"], ["kategori", "Kategori", "tag"], ["proyek", "Proyek", "briefcase"], ["galeri", "Galeri", "image"], ["artikel", "Artikel", "file"], ["testimoni", "Testimoni", "quote"]] },
   { label: "Pesan", items: [["pesan", "Kotak Masuk", "inbox"]] },
-  { label: "Akun", items: [["pengaturan", "Pengaturan Situs", "settings"], ["pengguna", "Kelola Admin", "users"], ["password", "Ganti Password", "key"]] },
+  { label: "Akun", items: [["pengaturan", "Pengaturan Situs", "settings"], ["pengguna", "Kelola Admin", "users"], ["domain", "Domain", "globe"], ["password", "Ganti Password", "key"]] },
 ];
 const res: [string, string][] = [["produk", "products"], ["kategori", "categories"], ["proyek", "projects"], ["galeri", "gallery"], ["artikel", "posts"], ["testimoni", "testimonials"]];
 
@@ -102,6 +103,7 @@ export default function AdminApp() {
             <Route path="pesan" element={<Inbox />} />
             <Route path="pengaturan" element={<SettingsPage />} />
             <Route path="pengguna" element={<AdminsPage />} />
+            <Route path="domain" element={<DomainsPage />} />
             <Route path="password" element={<PasswordPage />} />
           </Routes>
         </main>

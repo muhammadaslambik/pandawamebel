@@ -1,10 +1,11 @@
 import type { Env } from "./_lib/env";
 import { getDb } from "./_lib/db";
+import { siteBase } from "./_lib/site";
 
-// Sitemap dinamis dari database
+// Sitemap dinamis dari database. Alamat dasarnya mengikuti domain utama yang dipilih di CMS (menu Domain).
 export const onRequestGet: PagesFunction<Env> = async ({ env }) => {
   const db = getDb(env);
-  const base = env.SITE_URL.replace(/\/$/, "");
+  const base = await siteBase(env);
   const [p, pr, po] = await Promise.all([
     db("SELECT slug FROM products WHERE published"),
     db("SELECT slug FROM projects WHERE published"),

@@ -6,4 +6,8 @@ export type Env = {
   IMAGEKIT_PRIVATE_KEY: string;
   IMAGEKIT_URL_ENDPOINT: string;
   SITE_URL: string;
+  // Opsional: koneksi Cloudflare untuk menu Domain di CMS (isi sebagai secret)
+  CF_API_TOKEN?: string;
+  CF_ACCOUNT_ID?: string;
+  CF_PAGES_PROJECT?: string;
 };

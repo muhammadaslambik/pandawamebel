@@ -13,6 +13,7 @@ export const waLink = (s: S, text = "Halo Pandawa Mebel, saya ingin konsultasi."
 
 // SEO per halaman: title, description, Open Graph
 export function useSeo(title: string, desc?: string, image?: string) {
+  const prim = (useSettings().primary_domain || "").toLowerCase();
   useEffect(() => {
     document.title = title;
     const set = (attr: string, key: string, val?: string) => {
@@ -26,5 +27,13 @@ export function useSeo(title: string, desc?: string, image?: string) {
     set("property", "og:description", desc);
     set("property", "og:image", image && image.startsWith("/") ? location.origin + image : image);
     set("property", "og:type", "website");
-  }, [title, desc, image]);
+    // Domain utama (dipilih di CMS, menu Domain) jadi alamat kanonis agar tidak dianggap dobel dengan pages.dev
+    if (/^[a-z0-9.-]+\.[a-z]{2,}$/.test(prim)) {
+      const url = "https://" + prim + location.pathname;
+      let c = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+      if (!c) { c = document.createElement("link"); c.rel = "canonical"; document.head.appendChild(c); }
+      c.href = url;
+      set("property", "og:url", url);
+    }
+  }, [title, desc, image, prim]);
 }

@@ -1,0 +1,75 @@
+// ===== Domain (Cloudflare Pages): tambah/cek/hapus domain dari CMS =====
+// Butuh secret CF_API_TOKEN + CF_ACCOUNT_ID (CF_PAGES_PROJECT opsional, bawaan "pandawamebel"). Token tidak pernah dikirim ke browser.
+const cfReady = (e: Env) => !!(e.CF_API_TOKEN && e.CF_ACCOUNT_ID);
+const cfProject = (e: Env) => e.CF_PAGES_PROJECT || "pandawamebel";
+const HOST_RE = /^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+const normHost = (s: any) => String(s || "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/[\/?#].*$/, "").replace(/\.$/, "");
+async function cf(env: Env, method: string, path = "", body?: any): Promise<any> {
+  const url = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(env.CF_ACCOUNT_ID!)}/pages/projects/${encodeURIComponent(cfProject(env))}/domains${path}`;
+  const r = await fetch(url, {
+    method,
+    headers: { Authorization: `Bearer ${env.CF_API_TOKEN}`, "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const j: any = await r.json().catch(() => ({}));
+  if (!r.ok || j.success === false) {
+    const denied = r.status === 401 || r.status === 403;
+    throw new Error(denied ? "Token Cloudflare ditolak atau izinnya kurang (butuh izin Cloudflare Pages: Edit pada akun ini)." : `Cloudflare menolak permintaan: ${j.errors?.[0]?.message || "HTTP " + r.status}`);
+  }
+  return j.result;
+}
+const dom = (d: any) => ({
+  name: String(d?.name || ""),
+  status: String(d?.status || ""),
+  error: String(d?.validation_data?.error_message || d?.verification_data?.error_message || ""),
+  isDefault: /\.pages\.dev$/.test(String(d?.name || "")),
+});
+const notReady = (c: any) => c.json({ error: "Koneksi Cloudflare belum disiapkan (secret CF_API_TOKEN dan CF_ACCOUNT_ID)." }, 400);
+
+app.get("/admin/domains", async (c) => {
+  const db = getDb(c.env);
+  const primary = (await db("SELECT value FROM settings WHERE key='primary_domain'"))[0]?.value || "";
+  const out = { configured: cfReady(c.env), primary, siteUrl: c.env.SITE_URL, project: cfProject(c.env), domains: [] as any[], error: "" };
+  if (!out.configured) return c.json(out);
+  try { out.domains = ((await cf(c.env, "GET")) as any[]).map(dom); } catch (e: any) { out.error = e.message; }
+  return c.json(out);
+});
+app.post("/admin/domains", async (c) => {
+  if (!cfReady(c.env)) return notReady(c);
+  const name = normHost((await body(c))?.name);
+  if (!HOST_RE.test(name)) return c.json({ error: "Nama domain tidak valid. Contoh: pandawamebel.eu.org" }, 422);
+  if (name.endsWith(".pages.dev")) return c.json({ error: "Domain pages.dev sudah otomatis tersedia." }, 422);
+  try { return c.json(dom(await cf(c.env, "POST", "", { name }))); } catch (e: any) { return c.json({ error: e.message }, 502); }
+});
+// Pilih domain utama (dipakai sitemap, robots.txt, canonical). name kosong = kembali ke SITE_URL bawaan.
+app.put("/admin/domains/primary", async (c) => {
+  const name = normHost((await body(c))?.name);
+  if (name) {
+    if (!cfReady(c.env)) return notReady(c);
+    if (!HOST_RE.test(name)) return c.json({ error: "Nama domain tidak valid" }, 422);
+    let list: any[];
+    try { list = ((await cf(c.env, "GET")) as any[]).map(dom); } catch (e: any) { return c.json({ error: e.message }, 502); }
+    const hit = list.find((d) => d.name === name);
+    if (!hit) return c.json({ error: "Domain ini belum ditambahkan ke proyek" }, 404);
+    if (hit.status !== "active" && !hit.isDefault) return c.json({ error: "Domain belum aktif. Tunggu sampai statusnya Aktif." }, 400);
+  }
+  await getDb(c.env)("INSERT INTO settings(key,value) VALUES('primary_domain',$1) ON CONFLICT (key) DO UPDATE SET value=$1, updated_at=NOW()", [name]);
+  return c.json({ ok: true, primary: name });
+});
+// Cek ulang validasi domain
+app.patch("/admin/domains/:name", async (c) => {
+  if (!cfReady(c.env)) return notReady(c);
+  const name = normHost(c.req.param("name"));
+  if (!HOST_RE.test(name)) return c.json({ error: "Nama domain tidak valid" }, 422);
+  try { return c.json(dom(await cf(c.env, "PATCH", `/${encodeURIComponent(name)}`, {}))); } catch (e: any) { return c.json({ error: e.message }, 502); }
+});
+app.delete("/admin/domains/:name", async (c) => {
+  if (!cfReady(c.env)) return notReady(c);
+  const name = normHost(c.req.param("name"));
+  if (!HOST_RE.test(name)) return c.json({ error: "Nama domain tidak valid" }, 422);
+  if (name.endsWith(".pages.dev")) return c.json({ error: "Domain bawaan pages.dev tidak bisa dihapus." }, 400);
+  try { await cf(c.env, "DELETE", `/${encodeURIComponent(name)}`); } catch (e: any) { return c.json({ error: e.message }, 502); }
+  await getDb(c.env)("UPDATE settings SET value='' WHERE key='primary_domain' AND value=$1", [name]);
+  return c.json({ ok: true });
+});
+
