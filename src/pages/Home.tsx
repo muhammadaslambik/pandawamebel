@@ -25,7 +25,7 @@ export default function Home() {
         <HeroBg src={heroSrc} video={s.hero_video} />
         <div className="absolute inset-0 bg-black/55 md:bg-transparent md:bg-gradient-to-r md:from-black/60 md:via-black/10 md:to-transparent" aria-hidden />
         <div className="container-x relative py-16 md:py-28">
-          <div className="max-w-2xl rounded-3xl bg-black/40 p-6 shadow-2xl ring-1 ring-white/15 backdrop-blur-md md:p-10">
+          <div className="max-w-2xl rounded-3xl bg-black/55 p-6 shadow-2xl ring-1 ring-white/15 md:bg-black/40 md:p-10 md:backdrop-blur-md">
           <h1 className="font-display text-4xl font-bold leading-tight [text-shadow:0_2px_14px_rgba(0,0,0,.55)] md:text-5xl">{s.hero_title || "Mebel HPL & Aluminium Custom"}</h1>
           <p className="mt-4 text-base text-wood-100 [text-shadow:0_1px_8px_rgba(0,0,0,.6)] md:text-lg">{s.hero_subtitle}</p>
           <div className="mt-8 flex flex-wrap gap-3">

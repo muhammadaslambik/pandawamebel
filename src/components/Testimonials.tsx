@@ -8,10 +8,12 @@ export default function Testimonials({ items }: { items: T[] }) {
   const ref = useRef<HTMLDivElement>(null);
   const [st, setSt] = useState({ start: true, end: true, can: false });
 
+  // Dipanggil di setiap event scroll: state hanya diubah bila nilainya benar-benar berbeda (tanpa render ulang berulang)
   const check = () => {
     const el = ref.current;
     if (!el) return;
-    setSt({ start: el.scrollLeft <= 4, end: el.scrollLeft + el.clientWidth >= el.scrollWidth - 4, can: el.scrollWidth > el.clientWidth + 4 });
+    const next = { start: el.scrollLeft <= 4, end: el.scrollLeft + el.clientWidth >= el.scrollWidth - 4, can: el.scrollWidth > el.clientWidth + 4 };
+    setSt((p) => (p.start === next.start && p.end === next.end && p.can === next.can ? p : next));
   };
   useEffect(() => {
     check();

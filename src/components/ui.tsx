@@ -1,6 +1,6 @@
 import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { img, rupiah } from "../lib/api";
+import { img, prefetch, rupiah } from "../lib/api";
 import { isImg, parseEmbed, type MediaItem } from "../lib/embed";
 
 export type Photo = MediaItem;
@@ -233,7 +233,7 @@ export const Badge = ({ children }: { children: ReactNode }) => <span className=
 
 export function ProductCard({ p }: { p: any }) {
   return (
-    <Link to={`/produk/${p.slug}`} className="card block transition hover:shadow-md">
+    <Link to={`/produk/${p.slug}`} onPointerEnter={() => prefetch(`/api/public/products/${p.slug}`)} className="card block transition hover:shadow-md">
       <Cover images={p.images} alt={p.name} className="aspect-[4/3] w-full object-cover" />
       <div className="space-y-1 p-4">
         <Badge>{p.material}</Badge>
@@ -246,7 +246,7 @@ export function ProductCard({ p }: { p: any }) {
 
 export function ProjectCard({ p }: { p: any }) {
   return (
-    <Link to={`/proyek/${p.slug}`} className="card block transition hover:shadow-md">
+    <Link to={`/proyek/${p.slug}`} onPointerEnter={() => prefetch(`/api/public/projects/${p.slug}`)} className="card block transition hover:shadow-md">
       <Cover images={p.images} alt={p.title} className="aspect-[4/3] w-full object-cover" />
       <div className="space-y-1 p-4">
         <h3 className="font-semibold">{p.title}</h3>

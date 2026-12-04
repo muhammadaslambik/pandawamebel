@@ -339,7 +339,7 @@ app.get("/media/:id{[0-9]+}", async (c) => {
   const safe = { "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox" };
   if (!String(r.mime).startsWith("video/")) {
     const bin = Uint8Array.from(atob(r.data_b64), (ch) => ch.charCodeAt(0));
-    return new Response(bin, { headers: { "Content-Type": r.mime, "Cache-Control": "public, max-age=86400", ...safe } });
+    return new Response(bin, { headers: { "Content-Type": r.mime, "Cache-Control": "public, max-age=31536000, immutable", ...safe } });
   }
   // Video: dilayani per potongan dengan dukungan Range (wajib agar bisa diputar/digeser di Safari & HP)
   const size = Number(r.size);
@@ -359,7 +359,7 @@ app.get("/media/:id{[0-9]+}", async (c) => {
     const from = Math.max(start, base), to = Math.min(end + 1, base + s.length);
     for (let k = from; k < to; k++) out[k - start] = s.charCodeAt(k - base);
   }
-  const headers: Record<string, string> = { "Content-Type": r.mime, "Accept-Ranges": "bytes", "Content-Length": String(out.length), "Cache-Control": "public, max-age=86400", ...safe };
+  const headers: Record<string, string> = { "Content-Type": r.mime, "Accept-Ranges": "bytes", "Content-Length": String(out.length), "Cache-Control": "public, max-age=31536000, immutable", ...safe };
   if (rg) headers["Content-Range"] = `bytes ${start}-${end}/${size}`;
   return new Response(out, { status: rg ? 206 : 200, headers });
 });
