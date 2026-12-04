@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { img, useFetch } from "../lib/api";
 import { useSettings, useSeo, waLink } from "../lib/settings";
 import { HeroBg, ProductCard, ProjectCard, State } from "../components/ui";
+import Testimonials from "../components/Testimonials";
 
 const steps = ["Konsultasi", "Survei", "Desain", "Produksi", "Pemasangan"];
 const perks = [
@@ -57,9 +58,7 @@ export default function Home() {
       <section className="container-x py-12">
         <h2 className="h1">Kata pelanggan</h2>
         <State loading={testi.loading} error={testi.error} empty={!testi.data?.length}>
-          <div className="mt-6 grid gap-4 md:grid-cols-3">{testi.data?.slice(0, 3).map((t) => (
-            <figure key={t.id} className="card p-5"><blockquote className="text-sm">“{t.content}”</blockquote><figcaption className="mt-3 text-sm font-semibold">{t.name}<span className="block font-normal text-wood-500">{t.role}</span></figcaption></figure>
-          ))}</div>
+          <div className="mt-6"><Testimonials items={testi.data || []} /></div>
         </State>
       </section>
       <section className="container-x">
