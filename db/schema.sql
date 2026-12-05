@@ -1,5 +1,8 @@
 -- Skema database Pandawa Mebel (Neon / PostgreSQL)
--- Jalankan sekali di SQL Editor Neon.
+-- Untuk database BARU: jalankan sekali di SQL Editor Neon, lalu db/seed.sql.
+-- File ini sudah memuat semua tambahan (login nomor HP, album galeri, tabel media, video file),
+-- jadi db/admin-phone.sql dan db/media-video.sql TIDAK perlu dijalankan lagi pada database baru.
+-- (File migrasi itu hanya dipakai untuk database lama yang dibuat sebelum tambahan tersebut.)
 
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
 
@@ -9,9 +12,12 @@ BEGIN NEW.updated_at = NOW(); RETURN NEW; END;
 $$ LANGUAGE plpgsql;
 
 -- ===== Admin =====
+-- Masuk dengan email ATAU nomor HP (isi salah satu atau keduanya). UNIQUE mengizinkan banyak nilai kosong.
 CREATE TABLE IF NOT EXISTS admin_users (
   id            SERIAL PRIMARY KEY,
-  email         TEXT NOT NULL UNIQUE,
+  name          TEXT,
+  email         TEXT UNIQUE,
+  phone         TEXT UNIQUE,              -- dinormalisasi ke format 62xxxxxxxxxx
   password_hash TEXT NOT NULL,            -- format: pbkdf2$iterasi$salt_b64$hash_b64
   created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -40,7 +46,8 @@ CREATE TABLE IF NOT EXISTS products (
   price       NUMERIC(14,0),                 -- NULL = "hubungi kami"
   featured    BOOLEAN NOT NULL DEFAULT FALSE,
   published   BOOLEAN NOT NULL DEFAULT TRUE,
-  images      JSONB NOT NULL DEFAULT '[]',   -- [{"url":"...","fileId":"...","alt":"..."}] urut
+  -- Urut. Gambar: {"url","fileId","alt"}. Video: tambah "kind":"video" (file) atau "kind":"embed" + "provider" (link).
+  images      JSONB NOT NULL DEFAULT '[]',
   created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -59,20 +66,21 @@ CREATE TABLE IF NOT EXISTS projects (
   year        INT,
   material    TEXT NOT NULL CHECK (material IN ('HPL','Aluminium','Kombinasi')),
   description TEXT,
-  images      JSONB NOT NULL DEFAULT '[]',
+  images      JSONB NOT NULL DEFAULT '[]',   -- format sama dengan produk (gambar dan video)
   published   BOOLEAN NOT NULL DEFAULT TRUE,
   created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS idx_projects_published ON projects(published, year DESC);
 
--- ===== Galeri =====
+-- ===== Galeri (album multi-foto/video) =====
 CREATE TABLE IF NOT EXISTS gallery (
   id         SERIAL PRIMARY KEY,
   title      TEXT,
   caption    TEXT,
-  image_url  TEXT NOT NULL,
+  image_url  TEXT NOT NULL,                  -- sampul: item pertama album (diisi otomatis oleh server)
   file_id    TEXT,
+  images     JSONB NOT NULL DEFAULT '[]',    -- isi album, format sama dengan produk
   sort_order INT NOT NULL DEFAULT 0,
   published  BOOLEAN NOT NULL DEFAULT TRUE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -122,10 +130,28 @@ CREATE TABLE IF NOT EXISTS messages (
 CREATE INDEX IF NOT EXISTS idx_messages_status ON messages(status, created_at DESC);
 
 -- ===== Pengaturan situs (key-value) =====
+-- Termasuk primary_domain (domain utama, diatur dari menu Domain di CMS)
 CREATE TABLE IF NOT EXISTS settings (
   key        TEXT PRIMARY KEY,
   value      TEXT NOT NULL DEFAULT '',
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- ===== Media (sementara disimpan di database; disajikan di /api/media/ID) =====
+-- Gambar: data_b64 berisi gambar base64. Video file: data_b64 kosong, isinya dipecah per 512 KB di media_parts.
+CREATE TABLE IF NOT EXISTS media (
+  id         SERIAL PRIMARY KEY,
+  name       TEXT,
+  mime       TEXT NOT NULL,
+  data_b64   TEXT NOT NULL DEFAULT '',
+  size       INT NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE TABLE IF NOT EXISTS media_parts (
+  media_id integer NOT NULL REFERENCES media(id) ON DELETE CASCADE,
+  idx      integer NOT NULL,
+  data_b64 text    NOT NULL,
+  PRIMARY KEY (media_id, idx)
 );
 
 -- ===== Rate limiting sederhana =====

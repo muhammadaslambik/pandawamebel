@@ -66,7 +66,7 @@ export function HeroBg({ src, video }: { src: string; video?: string }) {
   const yt = !file && video ? parseEmbed(video, { autoplay: true }) : null;
   return (
     <>
-      <img src={src} alt="" className="absolute inset-0 h-full w-full object-cover" />
+      <img src={src} alt="" {...({ fetchpriority: "high" } as any)} className="absolute inset-0 h-full w-full object-cover" />
       {!still && file && <video src={video} poster={src} autoPlay muted loop playsInline preload="metadata" className="absolute inset-0 h-full w-full object-cover" />}
       {!still && yt && (
         <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>

@@ -40,7 +40,7 @@
 .adm-nav { display:flex; align-items:center; gap:.75rem; padding:.6rem .85rem; border-radius:.8rem; color:#cdbca2; font-size:.9rem; font-weight:500; transition:background .15s; }
 .adm-nav:hover { background:#241a11; color:#f4eadb; }
 .adm-nav.active { background:linear-gradient(135deg,var(--g1),var(--g2)); color:#2b1a08; font-weight:600; }
-.adm-top { background:color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter:blur(8px); border-bottom:1px solid var(--border); }
+.adm-top { background:color-mix(in srgb, var(--bg) 96%, transparent); border-bottom:1px solid var(--border); }
 .adm-icon { position:relative; display:inline-flex; align-items:center; justify-content:center; width:2.4rem; height:2.4rem; border-radius:.8rem; color:var(--muted); }
 .adm-icon:hover { background:var(--surface2); color:var(--text); }
 .adm-search { background:var(--surface); border:1px solid var(--border); border-radius:999px; }
@@ -73,3 +73,8 @@
 .brand-tag { font-family:Montserrat, "Helvetica Neue", Arial, sans-serif; font-weight:500; font-size:.56em; line-height:1; letter-spacing:.373em; margin-top:-.047em; color:#2b2118; white-space:nowrap; }
 .brand-light .brand-name { color:#f6efe6; }
 .brand-light .brand-tag { color:#d8c9b3; }
+
+/* ===== Performa ===== */
+/* Hilangkan jeda ketuk di HP lama dan zoom ganda saat mengetuk cepat */
+a, button, summary, [role="button"] { touch-action: manipulation; }
+@media (prefers-reduced-motion: reduce) { html, .scroll-smooth { scroll-behavior: auto; } }

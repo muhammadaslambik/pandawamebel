@@ -334,12 +334,15 @@ app.delete("/admin/:res/:id", async (c) => {
 app.get("/media/:id{[0-9]+}", async (c) => {
   const id = c.req.param("id");
   const db = getDb(c.env);
+  try { const hit = await (caches as any).default.match(c.req.raw); if (hit) return hit; } catch { /* Cache API tidak tersedia */ }
   const r = (await db("SELECT mime,size,data_b64 FROM media WHERE id=$1", [id]))[0];
   if (!r) return c.notFound();
   const safe = { "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox" };
   if (!String(r.mime).startsWith("video/")) {
     const bin = Uint8Array.from(atob(r.data_b64), (ch) => ch.charCodeAt(0));
-    return new Response(bin, { headers: { "Content-Type": r.mime, "Cache-Control": "public, max-age=31536000, immutable", ...safe } });
+    const res = new Response(bin, { headers: { "Content-Type": r.mime, "Cache-Control": "public, max-age=31536000, immutable", ...safe } });
+    try { c.executionCtx.waitUntil((caches as any).default.put(c.req.raw, res.clone()).catch(() => {})); } catch { /* abaikan */ }
+    return res;
   }
   // Video: dilayani per potongan dengan dukungan Range (wajib agar bisa diputar/digeser di Safari & HP)
   const size = Number(r.size);

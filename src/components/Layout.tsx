@@ -92,7 +92,7 @@ export default function Layout() {
     <div className="site-bg flex min-h-screen flex-col">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }} />
       {open && <div className="fixed inset-0 z-30 md:hidden" onClick={() => setOpen(false)} aria-hidden="true" />}
-      <header className="site-header sticky top-0 z-40 backdrop-blur">
+      <header className="site-header sticky top-0 z-40">
         <div className="container-x flex items-center justify-between py-2">
           <Link to="/" aria-label="Pandawa Mebel - Beranda" className="shrink-0"><Brand /></Link>
           <div className="flex items-center gap-1">

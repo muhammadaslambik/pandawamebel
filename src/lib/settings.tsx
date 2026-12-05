@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, ReactNode } from "react";
 import { useFetch } from "./api";
 
 type S = Record<string, string>;
@@ -6,7 +6,10 @@ const Ctx = createContext<S>({});
 export const useSettings = () => useContext(Ctx);
 export function SettingsProvider({ children }: { children: ReactNode }) {
   const { data } = useFetch<S>("/api/public/settings");
-  return <Ctx.Provider value={data || {}}>{children}</Ctx.Provider>;
+  // Pengaturan terakhir disimpan di browser: kunjungan berikutnya langsung tampil benar (tanpa teks berganti setelah data tiba)
+  const saved = useMemo<S>(() => { try { return JSON.parse(localStorage.getItem("pm_settings_v1") || "{}"); } catch { return {}; } }, []);
+  useEffect(() => { if (data) { try { localStorage.setItem("pm_settings_v1", JSON.stringify(data)); } catch { /* abaikan */ } } }, [data]);
+  return <Ctx.Provider value={data || saved}>{children}</Ctx.Provider>;
 }
 export const waLink = (s: S, text = "Halo Pandawa Mebel, saya ingin konsultasi.") =>
   `https://wa.me/${s.whatsapp || ""}?text=${encodeURIComponent(text)}`;
