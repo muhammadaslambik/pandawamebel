@@ -100,6 +100,8 @@ export function Cover({ images, alt = "", className = "" }: { images?: Photo[]; 
 // Trik: strip berisi [salinan foto terakhir, foto 1..N, salinan foto pertama]. Saat berhenti di salinan
 // (di ujung), posisi dilompatkan diam-diam ke foto aslinya, sehingga 12/12 -> 1/12 dan 1/12 -> 12/12.
 type Slide = { p: Photo; clone: boolean; real: number };
+// Jarak antar item pada putaran (dari item terakhir ke pertama = 1)
+const circ = (a: number, b: number, n: number) => { const d = Math.abs(a - b); return Math.min(d, n - d); };
 function toSlides(a: Photo[], loop: boolean): Slide[] {
   const n = a.length;
   const base = a.map((p, k) => ({ p, clone: false, real: k }));
@@ -198,12 +200,12 @@ export function Lightbox({ photos, index, onClose }: { photos: Photo[]; index: n
     <div role="dialog" aria-modal="true" aria-label="Galeri foto" className="fixed inset-0 z-50 bg-black">
       <div ref={ref} {...props} className={`flex h-full snap-x snap-mandatory overflow-x-auto overscroll-x-contain ${noBar}`}>
         {slides.map((s, k) => {
-          const gap = Math.abs(s.real - index);
+          const gap = Math.abs(s.real - i);
           const near = Math.min(gap, n - gap) < 2;
           return (
             <div key={k} className="flex h-full w-full shrink-0 snap-center items-center justify-center">
               {isImg(s.p) ? (
-                <img src={img(s.p.url, 1400)} alt={s.p.alt || ""} loading={near ? "eager" : "lazy"} decoding="async" draggable={false} className="max-h-full max-w-full select-none object-contain" />
+                near ? <img src={img(s.p.url, 1400)} alt={s.p.alt || ""} decoding="async" draggable={false} className="max-h-full max-w-full select-none object-contain" /> : <div className="h-full w-full" aria-hidden />
               ) : (
                 <div className="h-[75vh] w-full max-w-4xl px-2">{s.clone ? <Placeholder p={s.p} /> : <Player p={s.p} active={s.real === i} />}</div>
               )}
@@ -280,13 +282,16 @@ export function Carousel({ photos, aspect = "aspect-square" }: { photos: Photo[]
   const slides = toSlides(photos, loop);
   const hasMedia = photos.some((p) => !isImg(p));
   const [open, setOpen] = useState(false);
+  // Awalnya hanya foto yang tampil yang diunduh. Begitu kursor/jari menyentuh carousel, foto di sebelahnya ikut dimuat.
+  const [warm, setWarm] = useState(false);
+  const show = (r: number) => r === i || (warm && circ(r, i, n) <= 1);
   return (
-    <div className="relative">
+    <div className="relative" onPointerEnter={() => setWarm(true)} onFocus={() => setWarm(true)}>
       <div ref={ref} {...props} className={`flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain ${noBar}`}>
         {slides.map((s, k) =>
           isImg(s.p) ? (
             <button key={k} type="button" onClick={() => setOpen(true)} className="w-full shrink-0 snap-center" aria-label={`Perbesar foto ${s.real + 1} dari ${n}`}>
-              <Img src={s.p.url} alt={s.p.alt} w={800} className={`${aspect} w-full select-none object-cover`} />
+              <Img src={show(s.real) ? s.p.url : null} alt={s.p.alt} w={800} className={`${aspect} w-full select-none object-cover`} />
             </button>
           ) : (
             <div key={k} className={`relative w-full shrink-0 snap-center ${aspect}`}>
