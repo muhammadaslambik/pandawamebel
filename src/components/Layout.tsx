@@ -9,7 +9,7 @@ const nav: [string, string][] = [["/", "Beranda"], ["/tentang", "Tentang"], ["/l
 function Brand({ light = false, large = false }: { light?: boolean; large?: boolean }) {
   return (
     <span className={`brand${light ? " brand-light" : ""}${large ? " brand-lg" : ""}`}>
-      <img src={light ? "/logo-mark-light.png" : "/logo-mark.png"} alt="" width="256" height="256" className="brand-mark" />
+      <img src={light ? "/logo-mark-light.png" : "/logo-mark.png"} alt="" width="256" height="256" loading={light ? "lazy" : "eager"} decoding="async" className="brand-mark" />
       <span className="brand-text">
         <span className="brand-name">Pandawa <b>Mebel</b></span>
         <span className="brand-tag">HPL &amp; ALUMINIUM</span>
